@@ -1,0 +1,41 @@
+import api from './api';
+
+export const PLATFORM_HOSPITALS_CHANGED_EVENT = 'healthnav:platform-hospitals-changed';
+
+function getResults(data) {
+  if (Array.isArray(data)) return data;
+  return Array.isArray(data?.results) ? data.results : [];
+}
+
+export async function listPlatformHospitals(params = {}, options = {}) {
+  const { data } = await api.get('/platform/hospitals/applications/', { params, ...options });
+  const results = getResults(data);
+
+  return {
+    count: data?.count ?? results.length,
+    next: data?.next || null,
+    previous: data?.previous || null,
+    results,
+  };
+}
+
+export async function getPlatformHospital(id, options = {}) {
+  const { data } = await api.get(`/platform/hospitals/applications/${id}/`, options);
+  return data;
+}
+
+export async function changePlatformHospitalStatus(id, action, reason = '') {
+  const routes = {
+    approve: `/platform/hospitals/applications/${id}/approve/`,
+    reject: `/platform/hospitals/applications/${id}/reject/`,
+    suspend: `/platform/hospitals/${id}/suspend/`,
+    reinstate: `/platform/hospitals/${id}/reinstate/`,
+  };
+  const endpoint = routes[action];
+  if (!endpoint) throw new Error(`Unsupported hospital status action: ${action}`);
+  const { data } = await api.post(endpoint, reason ? { reason } : {});
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(PLATFORM_HOSPITALS_CHANGED_EVENT));
+  }
+  return data.hospital;
+}

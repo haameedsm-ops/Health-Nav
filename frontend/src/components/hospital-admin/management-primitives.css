@@ -1,0 +1,192 @@
+.management-stat .ui-card__body {
+  display: flex;
+  min-height: 84px;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.management-stat__icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+}
+
+.management-stat--green .management-stat__icon {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.management-stat--amber .management-stat__icon {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.management-stat--blue .management-stat__icon {
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+}
+
+.management-stat .ui-card__body > div:last-child {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.management-stat span {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.management-stat strong {
+  color: var(--text-primary);
+  font-size: var(--text-2xl);
+  line-height: 1;
+}
+
+.management-notice {
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-info-border);
+  border-radius: var(--radius-md);
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+  font-size: var(--text-sm);
+}
+
+.management-notice--error {
+  border-color: var(--color-error-border);
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+}
+
+.management-notice--success {
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.management-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.management-actions .ui-btn {
+  min-width: 34px;
+  padding-inline: var(--space-2);
+  font-size: 0.6875rem;
+}
+
+.management-actions__delete {
+  color: var(--color-error-text);
+}
+
+.management-dialog-backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  overflow-y: auto;
+  place-items: center;
+  padding: var(--space-5);
+  background: var(--bg-overlay);
+}
+
+.management-dialog {
+  width: min(680px, 100%);
+  max-height: min(90vh, 900px);
+  overflow-y: auto;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.management-dialog__header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-surface);
+}
+
+.management-dialog__header h2 {
+  font-size: var(--text-xl);
+}
+
+.management-dialog__header p {
+  margin-top: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.management-dialog__close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+}
+
+.management-dialog__close:hover {
+  background: var(--bg-surface-muted);
+}
+
+.management-dialog__body {
+  padding: var(--space-5) var(--space-6);
+}
+
+.management-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-6);
+  border-top: 1px solid var(--border-default);
+}
+
+@media (max-width: 479px) {
+  .management-stat .ui-card__body {
+    min-height: 72px;
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .management-stat__icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .management-stat strong {
+    font-size: var(--text-xl);
+  }
+
+  .management-dialog-backdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .management-dialog {
+    width: 100%;
+    max-height: 94vh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+
+  .management-dialog__header,
+  .management-dialog__body,
+  .management-dialog__footer {
+    padding-inline: var(--space-4);
+  }
+}

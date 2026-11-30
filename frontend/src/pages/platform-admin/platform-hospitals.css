@@ -1,0 +1,581 @@
+.platform-dashboard,
+.platform-hospital {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: var(--space-4);
+}
+
+.platform-hospital > * {
+  min-width: 0;
+}
+
+.platform-dashboard__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.platform-dashboard__main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.platform-dashboard__panel {
+  min-width: 0;
+}
+
+.platform-dashboard__panel .ui-card__body,
+.platform-hospital__directory .ui-card__body {
+  padding: var(--space-5);
+}
+
+.platform-dashboard__panel-header,
+.platform-hospital__directory-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.platform-dashboard__panel-header h2,
+.platform-hospital__directory-heading h2 {
+  font-size: var(--text-base);
+  font-weight: var(--font-semibold);
+}
+
+.platform-dashboard__panel-header p,
+.platform-hospital__directory-heading p {
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.platform-dashboard__text-link,
+.platform-dashboard__panel-footer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-primary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+}
+
+.platform-dashboard__activity {
+  display: grid;
+  gap: var(--space-3);
+  list-style: none;
+}
+
+.platform-dashboard__activity li {
+  display: grid;
+  grid-template-columns: 11px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.platform-dashboard__activity li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.platform-dashboard__activity-dot {
+  width: 9px;
+  height: 9px;
+  margin-top: 5px;
+  border-radius: var(--radius-full);
+  background: var(--color-info-text);
+}
+
+.platform-dashboard__activity-dot--approved {
+  background: var(--color-success-text);
+}
+
+.platform-dashboard__activity-dot--pending {
+  background: var(--color-warning-text);
+}
+
+.platform-dashboard__activity-dot--rejected,
+.platform-dashboard__activity-dot--suspended {
+  background: var(--color-error-text);
+}
+
+.platform-dashboard__activity strong,
+.platform-dashboard__hospital-copy strong {
+  display: block;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+}
+
+.platform-dashboard__activity p {
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+.platform-dashboard__activity time {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.platform-dashboard__activity .ui-badge {
+  margin-top: 1px;
+}
+
+.platform-dashboard__hospital-list {
+  display: grid;
+}
+
+.platform-dashboard__hospital-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.platform-dashboard__hospital-row:last-child {
+  border-bottom: 0;
+}
+
+.platform-dashboard__hospital-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+}
+
+.platform-dashboard__hospital-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.platform-dashboard__hospital-copy strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platform-dashboard__hospital-copy > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.platform-dashboard__review-link {
+  color: var(--color-primary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+}
+
+.platform-dashboard__panel-footer {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-default);
+}
+
+.platform-dashboard__quick-links {
+  display: grid;
+}
+
+.platform-dashboard__quick-links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border-default);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+}
+
+.platform-dashboard__quick-links a:hover,
+.platform-dashboard__text-link:hover,
+.platform-dashboard__review-link:hover,
+.platform-dashboard__panel-footer:hover {
+  color: var(--color-primary-hover);
+}
+
+.platform-dashboard__demo-caption,
+.platform-dashboard__empty {
+  margin-top: var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.platform-hospital__stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.platform-hospital__directory-heading {
+  align-items: center;
+}
+
+.platform-hospital__filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.5fr) repeat(2, minmax(140px, 1fr)) minmax(190px, 1.2fr);
+  align-items: end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.platform-hospital__filters .ui-field,
+.platform-hospital__filters .management-filter {
+  min-width: 0;
+}
+
+.platform-hospital__filters .ui-field__label {
+  min-height: 18px;
+}
+
+.platform-hospital .doctor-directory-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.platform-hospital .doctor-directory-pagination > span {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.platform-hospital__table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.platform-hospital__table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: var(--text-xs);
+}
+
+.platform-hospital__table th {
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--border-default);
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+}
+
+.platform-hospital__table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  vertical-align: middle;
+}
+
+.platform-hospital__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.platform-hospital__table td a {
+  color: var(--color-primary);
+}
+
+.platform-hospital__table td > span,
+.platform-hospital__table td > a {
+  display: block;
+}
+
+.platform-hospital__identity {
+  display: flex;
+  min-width: 150px;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.platform-hospital__identity strong {
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+.platform-hospital__mark {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+}
+
+.platform-hospital__mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.platform-hospital__actions {
+  display: flex;
+  min-width: 122px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 2px;
+}
+
+.platform-hospital__actions .ui-btn {
+  min-height: 30px;
+  padding: 4px 6px;
+  font-size: 0.6875rem;
+}
+
+.platform-hospital__action-danger {
+  color: var(--color-error-text) !important;
+}
+
+.platform-hospital__mobile-list {
+  display: none;
+}
+
+.platform-hospital-details {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.platform-hospital-details__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.platform-hospital-details__heading > div {
+  display: grid;
+  align-items: start;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.platform-hospital-details__heading h3 {
+  color: var(--text-primary);
+  font-size: var(--text-lg);
+}
+
+.platform-hospital-details dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.platform-hospital-details dl > div {
+  min-width: 0;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.platform-hospital-details dl > .platform-hospital-details__wide {
+  grid-column: 1 / -1;
+}
+
+.platform-hospital-details dt {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.platform-hospital-details dd {
+  margin: 4px 0 0;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.platform-hospital-details dd a {
+  color: var(--color-primary);
+}
+
+.platform-hospital-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.platform-hospital-form__summary {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.platform-hospital-form__field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.platform-hospital-form .management-form__footer {
+  margin: 0;
+  padding: var(--space-3) 0 0;
+}
+
+@media (max-width: 1199px) {
+  .platform-hospital__stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .platform-hospital__filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .platform-hospital__table {
+    min-width: 1050px;
+  }
+}
+
+@media (max-width: 900px) {
+  .platform-dashboard__main-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .platform-dashboard__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .platform-hospital__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .platform-hospital__table {
+    display: none;
+  }
+
+  .platform-hospital__mobile-list {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .platform-hospital__mobile-card {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+  }
+
+  .platform-hospital__mobile-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .platform-hospital__mobile-heading .platform-hospital__identity {
+    min-width: 0;
+  }
+
+  .platform-hospital__mobile-heading .platform-hospital__identity > div {
+    min-width: 0;
+  }
+
+  .platform-hospital__mobile-heading .platform-hospital__identity strong,
+  .platform-hospital__mobile-heading .platform-hospital__identity span {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+
+  .platform-hospital__mobile-heading .platform-hospital__identity span {
+    margin-top: 3px;
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+  }
+
+  .platform-hospital__location {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
+  }
+
+  .platform-hospital__mobile-card dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  .platform-hospital__mobile-card dl > div {
+    min-width: 0;
+  }
+
+  .platform-hospital__mobile-card dt {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+  }
+
+  .platform-hospital__mobile-card dd {
+    display: grid;
+    gap: 3px;
+    margin: 3px 0 0;
+    color: var(--text-primary);
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+  }
+
+  .platform-hospital__mobile-card dd a {
+    color: var(--color-primary);
+  }
+
+  .platform-hospital__mobile-card .platform-hospital__actions {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 479px) {
+  .platform-dashboard__panel .ui-card__body,
+  .platform-hospital__directory .ui-card__body {
+    padding: var(--space-3);
+  }
+
+  .platform-hospital__filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .platform-hospital__directory-heading {
+    align-items: flex-start;
+  }
+
+  .platform-dashboard__activity li {
+    grid-template-columns: 9px minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .platform-dashboard__activity li > .ui-badge {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .platform-hospital-details dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .platform-hospital-details dl > .platform-hospital-details__wide {
+    grid-column: auto;
+  }
+}

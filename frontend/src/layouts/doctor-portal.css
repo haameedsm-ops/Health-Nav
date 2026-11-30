@@ -1,0 +1,47 @@
+.doctor-portal .admin-sidebar__footer {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.doctor-portal__public-link,
+.doctor-portal__logout {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: #cbd5e1;
+  font-size: var(--text-sm);
+}
+
+.doctor-portal__public-link:hover,
+.doctor-portal__logout:hover {
+  color: #fff;
+}
+
+.doctor-portal__heading {
+  display: grid;
+  gap: 2px;
+}
+
+.doctor-portal__heading > span:last-child {
+  overflow: hidden;
+  max-width: 32rem;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doctor-portal__identity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+}
+
+@media (max-width: 767px) {
+  .doctor-portal__identity {
+    display: none;
+  }
+}
