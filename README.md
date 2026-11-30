@@ -263,9 +263,10 @@ Features are being developed, integrated, tested, and refined incrementally.
 ## 👨‍💻 Contributors
 
 Developed as a collaborative Computer Science Engineering projectwith my team mates
-Mohammed-irfanulla
-Madeeha-saif
-S-Umme-haani 
+
+Mohammed-irfanulla,
+Madeeha-saif,
+S-Umme-haani.
 
 ---
 
