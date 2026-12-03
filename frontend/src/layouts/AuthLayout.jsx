@@ -1,5 +1,5 @@
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { HeartPulse } from 'lucide-react';
+import HealthNavLogo from '../components/common/HealthNavLogo';
 import './layouts.css';
 
 export default function AuthLayout() {
@@ -11,10 +11,7 @@ export default function AuthLayout() {
     <div className={`auth-layout${isWideForm ? ' auth-layout--long' : ''}`}>
       <div className="auth-layout__header">
         <Link to="/" className="brand-link">
-          <span className="brand-link__icon" aria-hidden="true">
-            <HeartPulse size={18} />
-          </span>
-          <span>HealthNav</span>
+          <HealthNavLogo />
         </Link>
       </div>
 

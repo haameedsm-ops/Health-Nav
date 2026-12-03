@@ -101,6 +101,8 @@ export default function DoctorProfilePage() {
           <span>Profile image unavailable</span>
         </div>
         <div className="doctor-profile-header__content">
+          {doctor.credential_verified && <Badge variant="success">Verified credentials</Badge>}
+          {doctor.professional_category && <Badge variant="neutral">{doctor.professional_category.replaceAll('_', ' ')}</Badge>}
           {doctor.specialization && <Badge variant="info">{doctor.specialization}</Badge>}
           <h1>{doctor.display_name}</h1>
           <p className="doctor-profile-header__qualification">

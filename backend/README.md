@@ -61,7 +61,7 @@ The list below is a quick overview. The complete endpoint inventory (methods, ro
 - `POST /api/v1/auth/logout/`
 - `GET /api/v1/auth/me/`
 - `PATCH /api/v1/auth/me/`
-- `POST /api/v1/hospitals/registration/` (authenticated hospital application)
+- `POST /api/v1/hospitals/registration/` (public multipart hospital application)
 - `GET /api/v1/hospitals/my-application/` (applicant's applications)
 - `GET, PATCH /api/v1/hospitals/<hospital_id>/profile/` (active hospital admin)
 - `GET /api/v1/hospitals/` and `GET /api/v1/hospitals/<hospital_id>/` (approved hospitals only)
@@ -73,6 +73,7 @@ The list below is a quick overview. The complete endpoint inventory (methods, ro
 - `GET /api/v1/public/compare/services/` and `/api/v1/public/compare/diagnostics/`
 - `POST /api/v1/auth/register/doctor/`
 - `GET, PATCH /api/v1/doctors/me/`; `GET /api/v1/doctors/me/status/`
+- `POST /api/v1/doctors/me/verification/` and `GET, POST /api/v1/doctors/me/verification/documents/`
 - `GET, POST /api/v1/doctors/affiliations/`; `GET /api/v1/doctors/affiliations/<id>/`
 - `POST /api/v1/doctors/affiliations/<id>/cancel/`
 - Hospital-scoped doctor requests and doctor directory under `/api/v1/hospitals/<hospital_id>/`
@@ -80,13 +81,16 @@ The list below is a quick overview. The complete endpoint inventory (methods, ro
 - Public doctor directory: `GET /api/v1/public/doctors/` and `GET /api/v1/public/doctors/<doctor_id>/`
 - `GET /api/v1/platform/hospitals/applications/` and
   `GET /api/v1/platform/hospitals/applications/<hospital_id>/` (Platform Admin)
+- `GET /api/v1/platform/hospitals/applications/<hospital_id>/documents/<document_id>/` (Platform Admin; private audited download)
+- `POST /api/v1/platform/hospitals/applications/<hospital_id>/begin-review/`
+- `POST /api/v1/platform/hospitals/applications/<hospital_id>/request-information/` (requires a reason)
 - `POST /api/v1/platform/hospitals/applications/<hospital_id>/approve/`
 - `POST /api/v1/platform/hospitals/applications/<hospital_id>/reject/` (requires a reason)
 - `POST /api/v1/platform/hospitals/<hospital_id>/suspend/` (requires a reason)
 - `POST /api/v1/platform/hospitals/<hospital_id>/reinstate/`
 - Django Admin: `/admin/`
 
-Hospital registration and management require JWT authentication. Applicants can access only hospitals for which they have an active administrator membership. Hospital-management writes require an approved hospital. Platform Admins can manage directory records for approved hospitals and review hospital/doctor verification. Public hospital data is limited to approved hospitals and active listings; public doctors must be verified and have an approved active affiliation to an approved hospital. Resource deletion uses soft deactivation.
+Hospital registration is public: anonymous applicants submit representative account credentials, hospital details, and a private registration document in one multipart request. The account and pending application are created transactionally; credentials and access tokens are not returned, and the applicant signs in after submission. Applicants can access only their own applications and can respond only when additional information is requested. Operational hospital management requires an active membership to an approved hospital. Platform Admin review decisions and document downloads are permission-checked and audited. Public hospital data is limited to approved hospitals and active listings; public doctors must be verified and have an approved active affiliation to an approved hospital. Resource deletion uses soft deactivation.
 
 Platform hospital list filters accept `status`, `search`, and `ordering=created_at|-created_at`; the default order prioritizes pending applications. Public hospital search accepts `search`, `city`, and `type`. Price comparisons accept `name`, `category`, `city`, `hospital`, `min_price`, `max_price`, `ordering=price_asc|price_desc`, and standard pagination parameters. Public doctor filters accept `name`, `specialization`, `hospital`, `department`, `city`, `min_fee`, `max_fee`, `min_experience`, `max_experience`, `ordering`, and standard pagination parameters.
 
@@ -117,3 +121,5 @@ For API clients that do not use browser cookies, refresh/logout accept a `refres
 ## Production settings
 
 `DJANGO_DEBUG` defaults to `false`; `DJANGO_SECRET_KEY` must be set to a non-placeholder value. In production, set `REFRESH_COOKIE_SECURE=true`, configure `DJANGO_ALLOWED_HOSTS` and `CORS_ALLOWED_ORIGINS`, and serve through HTTPS. For the full integration contract and current limitations, see [../docs/api_reference.md](../docs/api_reference.md).
+
+Professional and hospital registration documents use private filesystem storage and have no public media URL. When `DJANGO_DEBUG=false`, configure `PRIVATE_VERIFICATION_STORAGE_ROOT` as an absolute directory outside the application, `MEDIA_ROOT`, `STATIC_ROOT`, and every web-served root. Restrict its filesystem permissions to the Django service account (including deployment-specific Windows ACLs); Platform Admin document downloads are streamed only through authenticated API routes and logged. Do not expose this directory through a web server or static/media route. Email verification and application email notifications are not configured; applicants receive in-app status and review-history feedback.

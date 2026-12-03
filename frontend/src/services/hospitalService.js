@@ -73,6 +73,23 @@ export async function listPublicHospitalDepartments(id, options = {}) {
   return getApiResults(data);
 }
 
+export async function listMyHospitalApplications(options = {}) {
+  const { data } = await api.get('/hospitals/my-application/', options);
+  return getApiResults(data);
+}
+
+export async function respondToHospitalApplication(hospitalId, payload, options = {}) {
+  const { data } = await api.post(
+    `/hospitals/${hospitalId}/application-response/`,
+    payload,
+    {
+      ...options,
+      headers: { 'Content-Type': 'multipart/form-data', ...options.headers },
+    },
+  );
+  return data;
+}
+
 export async function listHospitalDoctorRequests(hospitalId, params = {}, options = {}) {
   const { data } = await api.get(`/hospitals/${hospitalId}/doctor-requests/`, { params, ...options });
   const results = getApiResults(data);

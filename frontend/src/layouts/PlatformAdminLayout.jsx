@@ -9,9 +9,11 @@ import {
   Menu,
   Search,
   ShieldCheck,
+  Stethoscope,
   X,
 } from 'lucide-react';
 import Badge from '../components/ui/Badge';
+import HealthNavLogo from '../components/common/HealthNavLogo';
 import LogoutButton from '../components/auth/LogoutButton';
 import useAuth from '../auth/useAuth';
 import { getApiErrorMessage } from '../services/apiErrors';
@@ -23,6 +25,7 @@ const sidebarLinks = [
   { to: '/platform/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/platform/hospitals', label: 'Hospitals', icon: Building2 },
   { to: '/platform/hospital-approvals', label: 'Hospital Approvals', icon: ShieldCheck },
+  { to: '/platform/professional-verifications', label: 'Professional Verifications', icon: Stethoscope },
 ];
 
 export default function PlatformAdminLayout() {
@@ -92,10 +95,7 @@ export default function PlatformAdminLayout() {
       >
         <div className="admin-sidebar__brand">
           <Link to="/" className="admin-sidebar__brand-text">
-            <span className="brand-link__icon" aria-hidden="true">
-              <ShieldCheck size={18} />
-            </span>
-            <span>HealthNav</span>
+            <HealthNavLogo variant="light" />
           </Link>
           <button
             type="button"

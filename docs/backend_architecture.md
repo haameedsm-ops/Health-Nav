@@ -17,10 +17,11 @@ Milestones 6.2–6.6 implemented:
 - Hospital registration, profile, verification and public visibility APIs
 - Hospital departments, facilities, services and diagnostic pricing/comparison APIs
 - Doctor registration, profile, verification, affiliation and public directory APIs
+- Professional credential verification now separates account creation from credential submission, supports multiple healthcare categories, adds private reviewer-only documents, and keeps credential status independent from hospital affiliation
 
 Milestone 6.7 audit fixes and current operational verification are recorded in the roadmap. The complete live endpoint/method/permission/request/response inventory and page mapping is maintained in [api_reference.md](./api_reference.md).
 
-The SQLite test configuration is test-only. The React frontend remains unconnected to the APIs.
+The SQLite test configuration is test-only. Current React pages are progressively connected to the APIs; professional verification is integrated in the doctor and Platform Admin portals.
 
 The legacy `healthnav` database has an inconsistent, pre-existing migration history and must not be used by the current backend. Current development uses the separate `healthnav_backend` database; see [mysql_migration_recovery.md](./mysql_migration_recovery.md) before any operation targeting the legacy database.
 
@@ -31,7 +32,7 @@ This document is based on the current React routes, page forms, Hospital Admin m
 ### 1.1 Product decisions
 
 - **Public discovery is anonymous.** A visitor can search and view approved public listings without registering. Patient registration is optional and is for account features that may be added later; it does not gate browsing.
-- **Accounts may have multiple roles**, represented by role grants and hospital-scoped memberships rather than one mutable role column. A doctor can self-register only by creating a new account through the doctor-registration endpoint; that flow grants only the doctor role and creates a pending profile. Existing accounts cannot self-grant the doctor role, and no public flow can grant Platform Admin.
+- **Accounts may have multiple roles**, represented by role grants and hospital-scoped memberships rather than one mutable role column. A doctor can self-register only by creating a new account through the doctor-registration endpoint; that flow grants only the doctor role and creates a `not_submitted` profile. Credential submission and review are a separate process. Existing accounts cannot self-grant the doctor role, and no public flow can grant Platform Admin.
 - **Hospital Admin access is tenant-scoped.** Every hospital-management request resolves the hospital from the authenticated user's active membership, never from an untrusted client-supplied `hospital_id`. The MVP may limit a user to one hospital-admin membership; the schema should not prevent later assignments to multiple hospitals.
 - **A Hospital Admin cannot approve, reject, suspend, or reinstate their own hospital.** Only a Platform Admin can change platform verification status.
 - **Doctor profiles and hospital affiliations are distinct.** A doctor may have one profile and multiple separately approved hospital affiliations. The first release may expose a single primary affiliation in the current UI.
@@ -45,9 +46,10 @@ This document is based on the current React routes, page forms, Hospital Admin m
 The current frontend is a demo application. Data modules use separate browser `localStorage` keys and custom update events; this is useful for UI demonstrations but is not a backend contract or a shared database.
 
 - Public routes: `/`, `/search`, `/hospitals/:id`, `/doctors`, `/doctors/:id`, `/departments`.
-- Auth routes: `/login`, `/register`, `/register/hospital`. The forms currently validate locally and do not create accounts or applications.
+- Auth routes: `/login`, `/register`, `/register/doctor`, and `/register/hospital`. Patient and doctor registration use live APIs; hospital registration requires an authenticated user.
 - Hospital Admin routes: `/hospital/dashboard`, `/hospital/profile`, `/hospital/doctors`, `/hospital/departments`, `/hospital/facilities`, `/hospital/services`, `/hospital/doctor-requests`, `/hospital/diagnostics`. `/hospital/requests` is a redirect alias. `/hospital/fees` is currently a placeholder.
-- Platform Admin routes: `/platform/dashboard`, `/platform/hospitals`, `/platform/hospital-approvals`. `/admin/dashboard` and `/admin/hospitals` redirect to these. `/admin/users` is currently a placeholder.
+- Platform Admin routes: `/platform/dashboard`, `/platform/hospitals`, `/platform/hospital-approvals`, and `/platform/professional-verifications`. `/admin/dashboard` and `/admin/hospitals` redirect to these. `/admin/users` is currently a placeholder.
+- Doctor portal routes include dashboard, professional verification, profile, and hospital affiliations. Credential status is separate from each hospital's affiliation decision.
 - Existing public hospital/doctor demo data is separate from Hospital Admin demo data and Platform Admin demo data. The demo datasets include overlapping fictional people/hospitals with different IDs and, in places, different values. Do not import them as if they were already normalized, authoritative production records.
 - Hospital Admin modules currently store doctor, department, facility, service, diagnostic, doctor-request, and hospital-profile data independently in browser storage. Some records refer to one another by demo IDs; backend records must use database foreign keys and enforce same-hospital ownership.
 - Public hospital details currently show departments, facilities, general services, contact information, and a demo location illustration. The current public detail page does not yet expose all services, diagnostic prices, doctor affiliations, map markers, or images from an API.
@@ -59,7 +61,7 @@ The current frontend is a demo application. Data modules use separate browser `l
 The backend should support the intended system without pretending these UI paths already exist:
 
 1. `/hospital/fees` remains a placeholder. The current doctor form has a consultation-fee field and `/hospital/services` has consultation/service prices; the integration must present a single canonical fee source (see §3.5).
-2. There is no public doctor registration/affiliation form route. Provide the API workflow, but do not claim a browser submission exists until a frontend milestone adds that route.
+2. The doctor registration and professional verification forms now use the live backend workflow. Hospital affiliation remains a separate doctor-initiated request.
 3. There is no account-role or route guard in the current frontend. Backend authorization is mandatory; hiding a menu item is not access control.
 4. The Platform Admin UI manages fictional local records. The backend must not silently mix them with public demo hospitals or treat their current approval status as a real verification decision.
 5. The current map is an illustration, not a Leaflet map. Store optional coordinates now; implement actual map interaction in the frontend integration milestone.
@@ -491,7 +493,8 @@ Use one page-number pagination policy, default/max page sizes (for example 20/10
 | `/hospital/doctor-requests` | Hospital-scoped request list/detail/approve/reject |
 | `/hospital/fees` | Still a placeholder; doctor-level fees and hospital-specific `HospitalService` prices exist, but no separate fee endpoint |
 | `/platform/dashboard`, `/platform/hospitals`, `/platform/hospital-approvals` | Aggregate platform hospital list/status history; no dashboard summary endpoint |
-| Platform doctor verification | API exists under `/platform/doctors/registrations/`; no current frontend page |
+| Platform doctor verification | `/platform/professional-verifications` reviews applications, records decisions, and downloads private documents through authorized API routes |
+| Doctor portal verification | `/doctor/verification` submits professional credentials/documents and displays status and review history |
 | `/admin/dashboard`, `/admin/hospitals` | Existing frontend redirects remain client compatibility aliases |
 | `/admin/users` | Placeholder; no Platform Admin user-management endpoint exists |
 

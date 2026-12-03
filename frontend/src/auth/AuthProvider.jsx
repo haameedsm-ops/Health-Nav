@@ -75,8 +75,20 @@ export function AuthProvider({ children }) {
     return data;
   };
 
+  const registerDoctor = async (details) => {
+    const { data } = await api.post('/auth/register/doctor/', details);
+    setAccessToken(data.access);
+    window.localStorage.removeItem(AUTH_LOGOUT_STORAGE_KEY);
+    const { data: currentUser } = await api.get('/auth/me/');
+    setUser(currentUser);
+    setSessionError('');
+    return data;
+  };
+
   const registerHospital = async (details) => {
-    const { data } = await api.post('/hospitals/registration/', details);
+    const { data } = await api.post('/hospitals/registration/', details, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
     setUser((currentUser) => {
       if (!currentUser) return currentUser;
       const membership = {
@@ -139,6 +151,7 @@ export function AuthProvider({ children }) {
     isAuthenticated: Boolean(user),
     login,
     registerPatient,
+    registerDoctor,
     registerHospital,
     fetchCurrentUser,
     logout,

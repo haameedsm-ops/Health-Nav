@@ -3,13 +3,25 @@ from django.db import models
 from django.db.models import Case, IntegerField, Q, Value, When
 from django.db.models.functions import Lower
 from django.utils import timezone
+from django.utils.text import get_valid_filename
+from pathlib import PurePath
+from uuid import uuid4
 
 from common.models import TimestampedModel
+from apps.doctors.storage import PrivateVerificationStorage
+
+
+def hospital_document_upload_to(instance, filename):
+    extension = PurePath(get_valid_filename(filename)).suffix.lstrip(".").lower()
+    return f"{uuid4().hex}.{extension}"
 
 
 class Hospital(TimestampedModel):
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
+        UNDER_REVIEW = "under_review", "Under review"
+        NEEDS_INFORMATION = "needs_information", "Additional information required"
+        RESUBMITTED = "resubmitted", "Resubmitted"
         APPROVED = "approved", "Approved"
         REJECTED = "rejected", "Rejected"
         SUSPENDED = "suspended", "Suspended"
@@ -120,6 +132,47 @@ class HospitalStatusEvent(models.Model):
 
     def __str__(self):
         return f"{self.hospital.name}: {self.previous_status or 'new'} -> {self.new_status}"
+
+
+class HospitalApplicationDocument(models.Model):
+    hospital = models.ForeignKey(
+        Hospital,
+        on_delete=models.CASCADE,
+        related_name="application_documents",
+    )
+    original_filename = models.CharField(max_length=255)
+    content_type = models.CharField(max_length=100)
+    file = models.FileField(
+        storage=PrivateVerificationStorage(),
+        upload_to=hospital_document_upload_to,
+        max_length=255,
+    )
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"{self.hospital_id}:{self.pk}"
+
+
+class HospitalApplicationDocumentAccessEvent(models.Model):
+    document = models.ForeignKey(
+        HospitalApplicationDocument,
+        on_delete=models.CASCADE,
+        related_name="access_events",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="hospital_document_accesses",
+    )
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
 
 
 class Department(TimestampedModel):

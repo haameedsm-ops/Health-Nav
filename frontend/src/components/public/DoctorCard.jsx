@@ -11,7 +11,10 @@ export default function DoctorCard({ doctor }) {
         <div className="doctor-card__avatar" role="img" aria-label="Doctor profile image unavailable">
           <UserRound size={34} aria-hidden="true" />
         </div>
-        {doctor.specialization && <Badge variant="info">{doctor.specialization}</Badge>}
+        <div className="doctor-card__badges">
+          {doctor.credential_verified && <Badge variant="success">Verified credentials</Badge>}
+          {doctor.specialization && <Badge variant="info">{doctor.specialization}</Badge>}
+        </div>
       </div>
       <div className="doctor-card__content">
         <h2>{doctor.display_name}</h2>

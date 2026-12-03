@@ -15,13 +15,19 @@ import {
 import './doctor-portal-pages.css';
 
 const verificationLabels = {
+  not_submitted: 'Not submitted',
   pending: 'Pending verification',
+  needs_information: 'Information requested',
+  resubmitted: 'Resubmitted for review',
   approved: 'Verified',
   rejected: 'Verification rejected',
 };
 
 const verificationVariants = {
+  not_submitted: 'neutral',
   pending: 'warning',
+  needs_information: 'warning',
+  resubmitted: 'info',
   approved: 'success',
   rejected: 'error',
 };
@@ -92,10 +98,14 @@ export default function DoctorDashboardPage() {
                 <Badge variant={verificationVariants[verificationStatus] || 'neutral'}>
                   {verificationLabels[verificationStatus] || verificationStatus}
                 </Badge>
-                {verificationStatus === 'pending' && 'Your professional profile is waiting for Platform Admin review.'}
-                {verificationStatus === 'rejected' && (data.status.rejection_reason || 'Review your profile and contact support if you need help.')}
-                {verificationStatus === 'approved' && 'Your profile has been approved by the HealthNav Platform Admin.'}
-              </span>
+            {verificationStatus === 'not_submitted' && 'Submit professional details for review before HealthNav can mark your credentials verified.'}
+            {verificationStatus === 'pending' && 'Your professional profile is waiting for Platform Admin review.'}
+            {verificationStatus === 'needs_information' && (data.status.requested_information || 'Additional information is needed before review can continue.')}
+            {verificationStatus === 'resubmitted' && 'Your updated professional information is waiting for Platform Admin review.'}
+            {verificationStatus === 'rejected' && (data.status.rejection_reason || 'Review your profile and contact support if you need help.')}
+            {verificationStatus === 'approved' && 'Your profile has been approved by the HealthNav Platform Admin.'}
+            <Link to="/doctor/verification">Open verification</Link>
+          </span>
             </ManagementNotice>
           )}
           <div className="doctor-portal-page__grid">

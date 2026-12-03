@@ -11,8 +11,8 @@ export default function HeroSection() {
   const [department, setDepartment] = useState('');
   const navigate = useNavigate();
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
+  const handleSubmit = (event) => {
+    event.preventDefault();
     const params = new URLSearchParams();
     if (query.trim()) params.append('q', query.trim());
     if (location.trim()) params.append('city', location.trim());
@@ -23,14 +23,10 @@ export default function HeroSection() {
 
   return (
     <section className="hero-section surface-card">
-      <div className="flex items-center justify-between flex-wrap gap-4 mb-4">
-        <Badge variant="info">Public Portal — HealthNav</Badge>
-      </div>
-      <h1>
-        Find the Right Hospital for Your Healthcare Needs
-      </h1>
+      <Badge variant="info">Public Portal — HealthNav</Badge>
+      <h1>Find a Hospital for Your Healthcare Needs</h1>
       <p className="hero-section__description">
-        Discover verified hospitals, doctors, specialties and transparent consultation fees in a single, easy‑to‑use platform.
+        Search hospitals by name, location or department, then explore available care information.
       </p>
       <form onSubmit={handleSubmit} className="hero-section__form">
         <div className="hero-section__field">
@@ -39,7 +35,7 @@ export default function HeroSection() {
             icon={Search}
             placeholder="Hospital name or keyword"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(event) => setQuery(event.target.value)}
           />
         </div>
         <div className="hero-section__field">
@@ -48,7 +44,7 @@ export default function HeroSection() {
             icon={MapPin}
             placeholder="City or region"
             value={location}
-            onChange={(e) => setLocation(e.target.value)}
+            onChange={(event) => setLocation(event.target.value)}
           />
         </div>
         <div className="hero-section__field">
@@ -56,7 +52,7 @@ export default function HeroSection() {
             className="ui-input"
             aria-label="Department"
             value={department}
-            onChange={(e) => setDepartment(e.target.value)}
+            onChange={(event) => setDepartment(event.target.value)}
           >
             <option value="">All Departments</option>
             <option value="cardiology">Cardiology</option>

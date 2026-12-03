@@ -94,6 +94,30 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+PRIVATE_VERIFICATION_STORAGE_ROOT = Path(
+    os.getenv(
+        "PRIVATE_VERIFICATION_STORAGE_ROOT",
+        str(BASE_DIR / "private_verification_documents"),
+    )
+).resolve()
+if (
+    PRIVATE_VERIFICATION_STORAGE_ROOT == MEDIA_ROOT.resolve()
+    or MEDIA_ROOT.resolve() in PRIVATE_VERIFICATION_STORAGE_ROOT.parents
+    or PRIVATE_VERIFICATION_STORAGE_ROOT in MEDIA_ROOT.resolve().parents
+    or PRIVATE_VERIFICATION_STORAGE_ROOT == STATIC_ROOT.resolve()
+    or STATIC_ROOT.resolve() in PRIVATE_VERIFICATION_STORAGE_ROOT.parents
+    or PRIVATE_VERIFICATION_STORAGE_ROOT in STATIC_ROOT.resolve().parents
+):
+    raise ImproperlyConfigured(
+        "Private verification documents must be stored outside MEDIA_ROOT and STATIC_ROOT."
+    )
+if not DEBUG and (
+    PRIVATE_VERIFICATION_STORAGE_ROOT == BASE_DIR
+    or BASE_DIR in PRIVATE_VERIFICATION_STORAGE_ROOT.parents
+):
+    raise ImproperlyConfigured(
+        "Set PRIVATE_VERIFICATION_STORAGE_ROOT to a private path outside the application directory."
+    )
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

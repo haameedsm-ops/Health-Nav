@@ -2,21 +2,23 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Building2,
-  HeartPulse,
   LayoutDashboard,
   LogOut,
   Menu,
   Stethoscope,
+  ShieldCheck,
   UserRound,
   X,
 } from 'lucide-react';
 import LogoutButton from '../components/auth/LogoutButton';
+import HealthNavLogo from '../components/common/HealthNavLogo';
 import useAuth from '../auth/useAuth';
 import './layouts.css';
 import './doctor-portal.css';
 
 const links = [
   { to: '/doctor/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/doctor/verification', label: 'Professional Verification', icon: ShieldCheck },
   { to: '/doctor/profile', label: 'Professional Profile', icon: UserRound },
   { to: '/doctor/affiliations', label: 'Hospital Affiliations', icon: Building2 },
 ];
@@ -40,8 +42,7 @@ export default function DoctorPortalLayout() {
       <aside className={`admin-sidebar ${sidebarOpen ? 'admin-sidebar--open' : ''}`.trim()} aria-label="Doctor portal sidebar">
         <div className="admin-sidebar__brand">
           <Link to="/" className="admin-sidebar__brand-text">
-            <span className="brand-link__icon" aria-hidden="true"><HeartPulse size={18} /></span>
-            <span>HealthNav</span>
+            <HealthNavLogo variant="light" />
           </Link>
           <button type="button" className="admin-sidebar__close" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)}>
             <X size={18} />

@@ -100,6 +100,8 @@ class DoctorApiTests(TestCase):
             specialization="Cardiology",
             experience_years=8,
             registration_number=f"REG-{user.pk}",
+            professional_category=DoctorProfile.ProfessionalCategory.MODERN_MEDICINE,
+            issuing_council="State Medical Council",
             biography="A fictional test doctor.",
             languages=["English", "Hindi"],
             consultation_fee="800.00",
@@ -116,7 +118,7 @@ class DoctorApiTests(TestCase):
             payload["department"] = department.pk
         return self.client.post("/api/v1/doctors/affiliations/", payload, format="json")
 
-    def test_doctor_registration_creates_pending_profile_and_only_doctor_role(self):
+    def test_doctor_registration_creates_unsubmitted_profile_and_only_doctor_role(self):
         response = self.client.post(
             "/api/v1/auth/register/doctor/",
             self.registration_payload,
@@ -125,14 +127,14 @@ class DoctorApiTests(TestCase):
         self.assertEqual(response.status_code, 201, response.data)
         user = User.objects.get(email="aarav@example.com")
         profile = DoctorProfile.objects.get(user=user)
-        self.assertEqual(profile.verification_status, DoctorProfile.VerificationStatus.PENDING)
+        self.assertEqual(profile.verification_status, DoctorProfile.VerificationStatus.NOT_SUBMITTED)
         self.assertEqual(profile.display_name, "Aarav Kulkarni")
         self.assertEqual(list(user.role_grants.filter(revoked_at__isnull=True).values_list("role", flat=True)), ["doctor"])
         self.assertFalse(user.is_superuser)
         self.assertEqual(
             DoctorVerificationEvent.objects.filter(
                 doctor=profile,
-                new_status=DoctorProfile.VerificationStatus.PENDING,
+                new_status=DoctorProfile.VerificationStatus.NOT_SUBMITTED,
             ).count(),
             1,
         )
@@ -222,9 +224,8 @@ class DoctorApiTests(TestCase):
         update = self.client.patch(
             "/api/v1/doctors/me/",
             {
-                "display_name": "Updated Public Doctor",
-                "qualifications": "MBBS, DM",
-                "specialization": "Interventional Cardiology",
+                "biography": "Updated public profile biography.",
+                "languages": ["English", "Marathi"],
             },
             format="json",
         )
@@ -232,12 +233,35 @@ class DoctorApiTests(TestCase):
 
         public = self.client.get(f"/api/v1/public/doctors/{self.verified_doctor.pk}/")
         self.assertEqual(public.status_code, 200)
-        self.assertEqual(public.data["display_name"], "Updated Public Doctor")
-        self.assertEqual(public.data["qualifications"], "MBBS, DM")
-        self.assertEqual(public.data["specialization"], "Interventional Cardiology")
+        self.assertTrue(public.data["credential_verified"])
+        self.assertEqual(public.data["display_name"], self.verified_doctor.display_name)
+        self.assertEqual(public.data["qualifications"], self.verified_doctor.qualifications)
+        self.assertEqual(public.data["biography"], "Updated public profile biography.")
+        self.assertEqual(public.data["languages"], ["English", "Marathi"])
         self.assertEqual(public.data["affiliations"][0]["hospital_id"], affiliation.hospital_id)
         self.assertNotIn("email", public.data)
         self.assertNotIn("registration_number", public.data)
+
+        updated_credentials = self.client.post(
+            "/api/v1/doctors/me/verification/",
+            {
+                "professional_category": "modern_medicine",
+                "display_name": self.verified_doctor.display_name,
+                "qualifications": "MBBS, DM",
+                "specialization": "Interventional Cardiology",
+                "registration_number": self.verified_doctor.registration_number,
+                "issuing_council": self.verified_doctor.issuing_council,
+            },
+            format="json",
+        )
+        self.assertEqual(updated_credentials.status_code, 200, updated_credentials.data)
+        self.assertEqual(updated_credentials.data["verification_status"], "resubmitted")
+        self.assertEqual(
+            self.client.get(f"/api/v1/public/doctors/{self.verified_doctor.pk}/").status_code,
+            404,
+        )
+        affiliation.refresh_from_db()
+        self.assertEqual(affiliation.status, DoctorHospitalAffiliation.Status.APPROVED)
 
     def test_affiliation_request_duplicate_cancel_and_department_validation(self):
         self.authenticate(self.doctor.user)

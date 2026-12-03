@@ -1,0 +1,853 @@
+.marketing-site {
+  min-height: 100vh;
+  color: var(--text-primary);
+  background: #fff;
+}
+
+.marketing-header {
+  position: sticky;
+  z-index: 40;
+  top: 0;
+  border-bottom: 1px solid #e8efef;
+  background: rgba(255, 255, 255, 0.97);
+}
+
+.marketing-header__inner {
+  display: flex;
+  width: min(1200px, calc(100% - 48px));
+  min-height: 88px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 30px;
+  margin-inline: auto;
+}
+
+.marketing-header__brand {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.marketing-header .healthnav-logo {
+  width: 204px;
+}
+
+.marketing-header__nav,
+.marketing-header__actions {
+  display: flex;
+  align-items: center;
+}
+
+.marketing-header__nav {
+  gap: clamp(18px, 2.5vw, 36px);
+}
+
+.marketing-header__nav a {
+  position: relative;
+  color: #334155;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.marketing-header__nav a[aria-current="page"] {
+  color: #0f766e;
+}
+
+.marketing-header__nav a[aria-current="page"]::after {
+  position: absolute;
+  right: 0;
+  bottom: -11px;
+  left: 0;
+  height: 2px;
+  background: #0f766e;
+  content: "";
+}
+
+.marketing-header__nav a:hover {
+  color: var(--color-primary);
+}
+
+.marketing-header__actions {
+  gap: 22px;
+  flex: 0 0 auto;
+}
+
+.marketing-header__actions .ui-btn {
+  min-height: 46px;
+  padding-inline: 25px;
+  border-radius: 999px;
+}
+
+.marketing-header__mobile-nav {
+  display: none;
+}
+
+.marketing-main {
+  width: 100%;
+}
+
+.marketing-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 670px;
+  box-sizing: border-box;
+  background: #e6f8f6;
+  scroll-margin-top: 80px;
+}
+
+.marketing-hero::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 2% 12%, rgba(15, 118, 110, 0.13), transparent 25%),
+    linear-gradient(90deg, rgba(204, 251, 241, 0.7) 0%, rgba(240, 253, 250, 0.55) 40%, rgba(240, 253, 250, 0.03) 82%);
+  content: "";
+  pointer-events: none;
+}
+
+.marketing-hero__inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: min(1200px, calc(100% - 48px));
+  min-height: 670px;
+  box-sizing: border-box;
+  align-items: center;
+  margin-inline: auto;
+  padding-block: 42px 130px;
+}
+
+.marketing-hero__copy {
+  width: min(650px, 100%);
+  padding: clamp(28px, 3vw, 42px);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  border-radius: 30px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 20px 60px rgba(30, 41, 59, 0.12);
+  backdrop-filter: blur(12px);
+}
+
+.marketing-eyebrow {
+  margin: 0 0 16px;
+  color: var(--color-primary);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.marketing-hero h1 {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  color: #1e293b;
+  font-size: clamp(2.7rem, 3.7vw, 3.35rem);
+  font-weight: 700;
+  letter-spacing: -0.06em;
+  line-height: 1.04;
+}
+
+.marketing-hero h1 span {
+  color: #0f766e;
+}
+
+.marketing-hero__description {
+  max-width: 520px;
+  margin: 24px 0 0;
+  color: #475569;
+  font-size: 1.08rem;
+  line-height: 1.75;
+}
+
+.marketing-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+  margin-top: 30px;
+}
+
+.marketing-hero__actions .ui-btn {
+  display: inline-flex;
+  min-height: 50px;
+  align-items: center;
+  gap: 9px;
+  padding-inline: 22px;
+  border-radius: 999px;
+}
+
+.marketing-hero__secondary {
+  display: inline-flex;
+  min-height: 50px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 22px;
+  border: 1px solid #0f9b91;
+  border-radius: 999px;
+  color: #1e293b;
+  font-size: 0.94rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.marketing-benefits__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #0f766e;
+  font-size: 0.94rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.marketing-hero__secondary:hover {
+  color: #0f766e;
+  background: rgba(204, 251, 241, 0.72);
+}
+
+.marketing-benefits__link:hover {
+  color: #115e59;
+  text-decoration: underline;
+}
+
+.marketing-hero__art {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+}
+
+.marketing-hero__art figure {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+.marketing-hero__art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 47%;
+}
+
+.marketing-trust {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 24px;
+  left: 0;
+  width: min(1200px, calc(100% - 48px));
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 30px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 14px 42px rgba(30, 41, 59, 0.1);
+  backdrop-filter: blur(14px);
+}
+
+.marketing-trust__inner {
+  display: grid;
+  width: 100%;
+  min-height: 92px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  margin-inline: auto;
+}
+
+.marketing-trust__inner > div {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: #334155;
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+
+.marketing-trust__inner > div + div {
+  border-left: 1px solid #e2e8f0;
+}
+
+.marketing-trust__inner svg {
+  color: #0f766e;
+  flex: 0 0 auto;
+}
+
+.marketing-section {
+  width: min(1200px, calc(100% - 48px));
+  margin-inline: auto;
+  padding-block: 88px;
+}
+
+.marketing-steps,
+.marketing-benefits {
+  scroll-margin-top: 84px;
+}
+
+.marketing-section__heading {
+  max-width: 660px;
+  margin: 0 auto 42px;
+  text-align: center;
+}
+
+.marketing-section__heading .marketing-eyebrow {
+  margin-bottom: 12px;
+}
+
+.marketing-section__heading h2,
+.marketing-benefits h2,
+.marketing-cta h2 {
+  margin: 0;
+  color: #1e293b;
+  font-size: clamp(2rem, 3.2vw, 2.65rem);
+  letter-spacing: -0.045em;
+  line-height: 1.14;
+}
+
+.marketing-section__heading > p:last-child {
+  margin: 14px auto 0;
+  color: #64748b;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.marketing-steps__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.marketing-step {
+  min-height: 214px;
+  padding: 26px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.marketing-step__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.marketing-step__number {
+  color: #94a3b8;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.marketing-step__icon,
+.marketing-discovery__icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 12px;
+  background: #ccfbf1;
+  color: #0f766e;
+}
+
+.marketing-step h3 {
+  margin: 24px 0 8px;
+  color: #1e293b;
+  font-size: 1.2rem;
+}
+
+.marketing-step p {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+.marketing-discovery {
+  padding-top: 30px;
+}
+
+.marketing-discovery__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.marketing-discovery__card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 16px;
+  padding: 22px;
+  border: 1px solid #dfe9e8;
+  border-radius: 14px;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+  text-decoration: none;
+}
+
+.marketing-discovery__icon {
+  flex: 0 0 auto;
+}
+
+.marketing-discovery__copy {
+  display: grid;
+  flex: 1;
+  gap: 5px;
+}
+
+.marketing-discovery__copy strong {
+  color: #1e293b;
+  font-size: 1rem;
+}
+
+.marketing-discovery__copy small {
+  color: #64748b;
+  font-size: 0.83rem;
+  line-height: 1.45;
+}
+
+.marketing-discovery__card > svg {
+  flex: 0 0 auto;
+  color: #0f766e;
+}
+
+.marketing-footer__links#contact {
+  scroll-margin-top: 90px;
+}
+
+.marketing-footer__links#contact > span {
+  max-width: 230px;
+  color: #64748b;
+  font-size: 0.87rem;
+  line-height: 1.5;
+}
+
+.marketing-benefits {
+  padding: 84px 24px;
+  background: #f8fafc;
+  scroll-margin-top: 84px;
+}
+
+.marketing-benefits__inner {
+  display: grid;
+  width: min(1200px, 100%);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(40px, 8vw, 100px);
+  margin-inline: auto;
+}
+
+.marketing-benefits__intro {
+  align-self: center;
+}
+
+.marketing-benefits__intro > p:not(.marketing-eyebrow) {
+  margin: 20px 0 0;
+  color: #64748b;
+  font-size: 0.98rem;
+  line-height: 1.75;
+}
+
+.marketing-benefits__link {
+  margin-top: 24px;
+}
+
+.marketing-benefits__list {
+  display: grid;
+  gap: 8px;
+}
+
+.marketing-benefits__list article {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 18px;
+  padding: 22px 0;
+  border-bottom: 1px solid #dce5eb;
+}
+
+.marketing-benefits__list article:first-child {
+  padding-top: 0;
+}
+
+.marketing-benefits__list article > span {
+  color: #0f766e;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.marketing-benefits__list h3 {
+  margin: 0 0 7px;
+  color: #1e293b;
+  font-size: 1.06rem;
+}
+
+.marketing-benefits__list p {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.marketing-cta {
+  padding: 78px 24px;
+  background: #0f766e;
+  text-align: center;
+}
+
+.marketing-cta__inner {
+  max-width: 700px;
+  margin-inline: auto;
+}
+
+.marketing-cta .marketing-eyebrow {
+  color: #ccfbf1;
+}
+
+.marketing-cta h2 {
+  color: #fff;
+}
+
+.marketing-cta__inner > p:not(.marketing-eyebrow) {
+  margin: 16px 0 26px;
+  color: rgba(255, 255, 255, 0.84);
+  line-height: 1.6;
+}
+
+.marketing-cta .ui-btn {
+  display: inline-flex;
+  min-height: 50px;
+  align-items: center;
+  gap: 9px;
+  padding-inline: 23px;
+  border-radius: 8px;
+}
+
+.marketing-cta__button {
+  border: 1px solid #fff;
+  background: #fff;
+  color: #0f766e;
+}
+
+.marketing-cta__button:hover {
+  background: #ccfbf1;
+  color: #115e59;
+}
+
+.marketing-footer {
+  padding: 52px 24px 20px;
+  background: #fff;
+}
+
+.marketing-footer__inner {
+  display: grid;
+  width: min(1200px, 100%);
+  grid-template-columns: minmax(240px, 1fr) 170px 170px;
+  gap: 40px;
+  margin-inline: auto;
+}
+
+.marketing-footer__brand .healthnav-logo {
+  width: 165px;
+}
+
+.marketing-footer__brand p {
+  max-width: 330px;
+  margin: 14px 0 0;
+  color: #64748b;
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.marketing-footer__links {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.marketing-footer__links strong {
+  margin-bottom: 3px;
+  color: #1e293b;
+  font-size: 0.88rem;
+}
+
+.marketing-footer__links a,
+.marketing-footer__bottom a {
+  color: #64748b;
+  font-size: 0.87rem;
+  text-decoration: none;
+}
+
+.marketing-footer__links a:hover,
+.marketing-footer__bottom a:hover {
+  color: #0f766e;
+}
+
+.marketing-footer__bottom {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 12px;
+  padding-top: 20px;
+  border-top: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 0.83rem;
+}
+
+@media (max-width: 980px) {
+  .marketing-header__inner {
+    gap: 18px;
+  }
+
+  .marketing-header__nav {
+    display: none;
+  }
+
+  .marketing-header__mobile-nav {
+    display: flex;
+    overflow: visible;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px clamp(16px, 2.4vw, 24px);
+    padding: 12px 24px;
+  }
+
+  .marketing-hero__inner {
+    min-height: 640px;
+    box-sizing: border-box;
+    padding-block: 42px 145px;
+  }
+
+  .marketing-hero h1 {
+    font-size: clamp(2.6rem, 5.3vw, 3.6rem);
+  }
+}
+
+@media (max-width: 767px) {
+  .marketing-hero {
+    min-height: 0;
+  }
+
+  .marketing-hero::before {
+    background:
+      radial-gradient(ellipse at 2% 12%, rgba(15, 118, 110, 0.11), transparent 25%),
+      linear-gradient(180deg, rgba(204, 251, 241, 0.24) 0%, rgba(240, 253, 250, 0.32) 52%, rgba(240, 253, 250, 0.58) 100%);
+  }
+
+  .marketing-header__inner {
+    width: calc(100% - 32px);
+    min-height: 68px;
+  }
+
+  .marketing-header__nav {
+    display: none;
+  }
+
+  .marketing-header .healthnav-logo {
+    width: 154px;
+  }
+
+  .marketing-header__actions {
+    gap: 12px;
+  }
+
+  .marketing-header__actions .ui-btn {
+    min-height: 38px;
+    padding-inline: 13px;
+    font-size: 0.82rem;
+  }
+
+  .marketing-header__mobile-nav {
+    gap: 10px 16px;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e8efef;
+    background: #fff;
+  }
+
+  .marketing-header__mobile-nav a {
+    flex: 0 0 auto;
+    color: #475569;
+    font-size: 0.82rem;
+    font-weight: 550;
+    text-decoration: none;
+  }
+
+  .marketing-hero__inner {
+    display: flex;
+    width: calc(100% - 40px);
+    min-height: 0;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 20px;
+    padding-block: 32px 28px;
+  }
+
+  .marketing-hero__copy {
+    width: 100%;
+    max-width: 650px;
+    margin-inline: auto;
+    padding: 28px 24px;
+    border-radius: 24px;
+  }
+
+  .marketing-hero h1 {
+    max-width: 620px;
+    font-size: clamp(2.8rem, 9.5vw, 4rem);
+  }
+
+  .marketing-hero__description {
+    margin-top: 18px;
+    font-size: 1rem;
+  }
+
+  .marketing-hero__art img {
+    max-width: none;
+    margin: 0;
+  }
+
+  .marketing-trust {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    width: calc(100% - 32px);
+    margin: 0 auto 16px;
+    border-radius: 20px;
+  }
+
+  .marketing-trust__inner {
+    width: 100%;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 10px;
+  }
+
+  .marketing-trust__inner > div {
+    min-height: 52px;
+    justify-content: flex-start;
+    padding-inline: 14px;
+  }
+
+  .marketing-trust__inner > div + div {
+    border-top: 1px solid #e2e8f0;
+    border-left: 0;
+  }
+
+  .marketing-section {
+    width: calc(100% - 40px);
+    padding-block: 64px;
+  }
+
+  .marketing-steps__grid,
+  .marketing-discovery__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .marketing-step {
+    min-height: 0;
+  }
+
+  .marketing-step h3 {
+    margin-top: 18px;
+  }
+
+  .marketing-discovery {
+    padding-top: 0;
+  }
+
+  .marketing-benefits {
+    padding: 64px 16px;
+  }
+
+  .marketing-benefits__inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 38px;
+  }
+
+  .marketing-cta {
+    padding: 64px 16px;
+  }
+
+  .marketing-footer {
+    padding: 40px 16px 18px;
+  }
+
+  .marketing-footer__inner {
+    grid-template-columns: minmax(0, 1fr) minmax(130px, 0.7fr) minmax(130px, 0.7fr);
+    gap: 26px;
+  }
+}
+
+@media (max-width: 479px) {
+  .marketing-header__inner {
+    gap: 8px;
+  }
+
+  .marketing-header .healthnav-logo {
+    width: 135px;
+  }
+
+  .marketing-header__actions {
+    gap: 9px;
+  }
+
+  .marketing-header__actions .ui-btn {
+    padding-inline: 10px;
+  }
+
+  .marketing-hero__inner,
+  .marketing-section {
+    width: calc(100% - 32px);
+  }
+
+  .marketing-hero h1 {
+    font-size: clamp(2.45rem, 11vw, 3.2rem);
+  }
+
+  .marketing-hero__copy {
+    padding: 25px 20px;
+    border-radius: 22px;
+  }
+
+  .marketing-hero__actions {
+    align-items: center;
+    gap: 8px;
+  }
+
+  .marketing-hero__actions .ui-btn,
+  .marketing-hero__secondary {
+    padding-inline: 16px;
+  }
+
+  .marketing-trust__inner > div {
+    font-size: 0.87rem;
+  }
+
+  .marketing-section__heading {
+    margin-bottom: 30px;
+  }
+
+  .marketing-footer__inner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 20px;
+  }
+
+  .marketing-footer__brand {
+    grid-column: 1 / -1;
+  }
+
+  .marketing-footer__bottom {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+}

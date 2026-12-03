@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Save } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
@@ -18,11 +19,7 @@ function languagesToText(languages) {
 
 function toForm(profile) {
   return {
-    display_name: profile.display_name || '',
-    qualifications: profile.qualifications || '',
-    specialization: profile.specialization || '',
     experience_years: String(profile.experience_years ?? 0),
-    registration_number: profile.registration_number || '',
     biography: profile.biography || '',
     languages: languagesToText(profile.languages),
     consultation_fee: profile.consultation_fee ?? '',
@@ -93,11 +90,7 @@ export default function DoctorProfilePage() {
     setNotice('');
     setFieldError({});
     const payload = {
-      display_name: form.display_name.trim(),
-      qualifications: form.qualifications.trim(),
-      specialization: form.specialization.trim(),
       experience_years: Number(form.experience_years),
-      registration_number: form.registration_number.trim(),
       biography: form.biography.trim(),
       languages: form.languages.split(',').map((language) => language.trim()).filter(Boolean),
       consultation_fee: form.consultation_fee.trim() || null,
@@ -130,16 +123,21 @@ export default function DoctorProfilePage() {
         ) : form && (
           <>
             <ManagementNotice>
-              Your login email is {profile.email}. Profile edits do not change verification status. Qualifications and specialization are stored as text fields; the backend does not provide separate qualification records.
+              Your login email is {profile.email}. Credential details are managed separately so changes can be reviewed before they affect verification.
             </ManagementNotice>
+            <div className="doctor-verification__profile-summary">
+              <dl>
+                <div><dt>Professional name</dt><dd>{profile.display_name || 'Not provided'}</dd></div>
+                <div><dt>Qualification</dt><dd>{profile.qualifications || 'Not provided'}</dd></div>
+                <div><dt>Specialization</dt><dd>{profile.specialization || 'Not provided'}</dd></div>
+                <div><dt>Professional category</dt><dd>{profile.professional_category || 'Not submitted'}</dd></div>
+              </dl>
+              <Link to="/doctor/verification">Manage professional verification</Link>
+            </div>
             {error && <ManagementNotice variant="error">{error}</ManagementNotice>}
             {notice && <ManagementNotice variant="success">{notice}</ManagementNotice>}
             <form className="doctor-portal-page__form" onSubmit={submit}>
-              <Input label="Professional display name" value={form.display_name} onChange={(event) => update('display_name', event.target.value)} error={fieldError.display_name} required maxLength={200} />
-              <Input label="Qualifications" value={form.qualifications} onChange={(event) => update('qualifications', event.target.value)} error={fieldError.qualifications} required maxLength={500} />
-              <Input label="Specialization" value={form.specialization} onChange={(event) => update('specialization', event.target.value)} error={fieldError.specialization} required maxLength={150} />
               <Input label="Years of experience" type="number" min="0" max="100" value={form.experience_years} onChange={(event) => update('experience_years', event.target.value)} error={fieldError.experience_years} required />
-              <Input label="Medical registration number" value={form.registration_number} onChange={(event) => update('registration_number', event.target.value)} error={fieldError.registration_number} maxLength={100} />
               <Input label="Languages (comma-separated)" value={form.languages} onChange={(event) => update('languages', event.target.value)} error={fieldError.languages} placeholder="English, Hindi" />
               <Input label="Consultation fee" type="number" min="0" step="0.01" value={form.consultation_fee} onChange={(event) => update('consultation_fee', event.target.value)} error={fieldError.consultation_fee} />
               <Input label="Fee currency (ISO code)" value={form.currency} onChange={(event) => update('currency', event.target.value)} error={fieldError.currency} maxLength={3} />

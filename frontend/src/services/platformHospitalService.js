@@ -26,6 +26,8 @@ export async function getPlatformHospital(id, options = {}) {
 
 export async function changePlatformHospitalStatus(id, action, reason = '') {
   const routes = {
+    begin_review: `/platform/hospitals/applications/${id}/begin-review/`,
+    request_information: `/platform/hospitals/applications/${id}/request-information/`,
     approve: `/platform/hospitals/applications/${id}/approve/`,
     reject: `/platform/hospitals/applications/${id}/reject/`,
     suspend: `/platform/hospitals/${id}/suspend/`,
@@ -38,4 +40,12 @@ export async function changePlatformHospitalStatus(id, action, reason = '') {
     window.dispatchEvent(new Event(PLATFORM_HOSPITALS_CHANGED_EVENT));
   }
   return data.hospital;
+}
+
+export async function downloadPlatformHospitalDocument(hospitalId, documentId, options = {}) {
+  const response = await api.get(
+    `/platform/hospitals/applications/${hospitalId}/documents/${documentId}/`,
+    { ...options, responseType: 'blob' },
+  );
+  return response.data;
 }

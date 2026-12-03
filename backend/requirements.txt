@@ -5,3 +5,5 @@ django-cors-headers==4.9.0
 django-filter==25.2
 mysqlclient==2.3.2
 python-dotenv==1.2.4
+Pillow==12.1.1
+pypdf==6.7.4

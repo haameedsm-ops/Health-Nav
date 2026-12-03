@@ -79,10 +79,18 @@
   background: linear-gradient(135deg, var(--color-primary-subtle), var(--bg-surface-muted));
 }
 
-.doctor-card__top .ui-badge {
+.doctor-card__badges {
   position: absolute;
   top: var(--space-3);
   right: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.doctor-card__badges .ui-badge {
+  position: static;
 }
 
 .doctor-card__avatar,

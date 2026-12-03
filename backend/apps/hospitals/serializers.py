@@ -1,10 +1,26 @@
 from datetime import date
 
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
+from apps.accounts.models import User
+from common.private_documents import (
+    VERIFICATION_DOCUMENT_CONTENT_TYPES,
+    validate_private_verification_document,
+)
 from common.validators import is_valid_phone_number
 from .exceptions import ConflictError
-from .models import Hospital, HospitalAdminMembership
+from .models import (
+    Hospital,
+    HospitalAdminMembership,
+    HospitalApplicationDocument,
+    HospitalStatusEvent,
+)
+
+
+MAX_HOSPITAL_DOCUMENT_SIZE = 10 * 1024 * 1024
+MAX_HOSPITAL_DOCUMENTS = 10
 
 
 def normalize_text(value):
@@ -12,11 +28,17 @@ def normalize_text(value):
 
 
 class HospitalRegistrationSerializer(serializers.ModelSerializer):
+    full_name = serializers.CharField(max_length=200, required=False, write_only=True)
+    email = serializers.EmailField(max_length=254, required=False, write_only=True)
+    password = serializers.CharField(required=False, write_only=True, trim_whitespace=False)
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True, write_only=True)
+    authorized_representative = serializers.BooleanField(write_only=True)
+    registration_document = serializers.FileField(write_only=True)
     postal_code = serializers.CharField(max_length=6)
     registration_number = serializers.CharField(
-        required=False,
-        allow_blank=True,
-        allow_null=True,
+        required=True,
+        allow_blank=False,
+        allow_null=False,
         max_length=100,
         validators=[],
     )
@@ -38,11 +60,17 @@ class HospitalRegistrationSerializer(serializers.ModelSerializer):
             "postal_code",
             "contact_email",
             "contact_phone",
+            "full_name",
+            "email",
+            "password",
+            "phone",
+            "authorized_representative",
+            "registration_document",
         )
         read_only_fields = ("id",)
         extra_kwargs = {
-            "registration_number": {"required": False, "allow_blank": True, "allow_null": True},
-            "registration_type": {"required": False, "allow_blank": True},
+            "registration_number": {"required": True, "allow_blank": False, "allow_null": False},
+            "registration_type": {"required": True, "allow_blank": False},
             "established_year": {"required": False, "allow_null": True},
             "description": {"required": False, "allow_blank": True},
             "website": {"required": False, "allow_blank": True},
@@ -116,9 +144,17 @@ class HospitalRegistrationSerializer(serializers.ModelSerializer):
         return value
 
     def validate_registration_number(self, value):
-        value = normalize_text(value) if value else None
+        value = normalize_text(value)
+        if not value:
+            raise serializers.ValidationError("Hospital registration or licence number is required.")
         if value and Hospital.objects.filter(registration_number__iexact=value).exists():
             raise ConflictError("A hospital with this registration number already exists.")
+        return value
+
+    def validate_registration_type(self, value):
+        value = normalize_text(value)
+        if not value:
+            raise serializers.ValidationError("Enter the issuing registration authority.")
         return value
 
     def validate_established_year(self, value):
@@ -126,9 +162,58 @@ class HospitalRegistrationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Enter a valid established year.")
         return value
 
+    def validate_full_name(self, value):
+        value = normalize_text(value)
+        if not value:
+            raise serializers.ValidationError("Authorized representative name is required.")
+        return value
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        if User.objects.filter(email__iexact=value).exists():
+            raise ConflictError("An account with this email already exists.")
+        return value
+
+    def validate_password(self, value):
+        try:
+            validate_password(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages)) from exc
+        return value
+
+    def validate_phone(self, value):
+        value = value.strip()
+        if value and not is_valid_phone_number(value):
+            raise serializers.ValidationError("Enter a valid phone number.")
+        return value
+
+    def validate_registration_document(self, value):
+        validate_private_verification_document(value, MAX_HOSPITAL_DOCUMENT_SIZE)
+        return value
+
+    def validate_authorized_representative(self, value):
+        if not value:
+            raise serializers.ValidationError(
+                "Confirm that you are authorized to submit this hospital application."
+            )
+        return value
+
     def validate(self, attrs):
-        if attrs.get("registration_number") == "":
-            attrs["registration_number"] = None
+        request = self.context["request"]
+        if request.user.is_authenticated:
+            supplied = {"full_name", "email", "password", "phone"}.intersection(attrs)
+            if supplied:
+                raise serializers.ValidationError(
+                    {field: ["Do not submit account credentials while signed in."] for field in sorted(supplied)}
+                )
+        else:
+            missing = {
+                field: "This field is required to create the applicant account."
+                for field in ("full_name", "email", "password")
+                if not attrs.get(field)
+            }
+            if missing:
+                raise serializers.ValidationError(missing)
         name = attrs.get("name", "")
         city = attrs.get("city", "")
         email = attrs.get("contact_email", "")
@@ -140,6 +225,53 @@ class HospitalRegistrationSerializer(serializers.ModelSerializer):
         if duplicate_identity:
             raise ConflictError("A matching hospital application already exists.")
         return attrs
+
+
+class HospitalApplicationResponseSerializer(serializers.Serializer):
+    response = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+    registration_document = serializers.FileField(required=False, write_only=True)
+
+    def to_internal_value(self, data):
+        if hasattr(data, "keys"):
+            unknown = set(data.keys()) - set(self.fields.keys())
+            if unknown:
+                raise serializers.ValidationError(
+                    {field: ["Unknown or protected field."] for field in sorted(unknown)}
+                )
+        return super().to_internal_value(data)
+
+    def validate_registration_document(self, value):
+        validate_private_verification_document(value, MAX_HOSPITAL_DOCUMENT_SIZE)
+        return value
+
+    def validate(self, attrs):
+        hospital = self.context["hospital"]
+        if not attrs.get("response", "").strip() and not attrs.get("registration_document"):
+            raise serializers.ValidationError(
+                {"response": "Provide a response or upload the requested supporting document."}
+            )
+        if (
+            attrs.get("registration_document")
+            and hospital.application_documents.count() >= MAX_HOSPITAL_DOCUMENTS
+        ):
+            raise serializers.ValidationError(
+                {"registration_document": "A maximum of 10 supporting documents can be submitted."}
+            )
+        return attrs
+
+
+class HospitalApplicationDocumentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = HospitalApplicationDocument
+        fields = ("id", "original_filename", "content_type", "created_at")
+        read_only_fields = fields
+
+
+class HospitalApplicationEventSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = HospitalStatusEvent
+        fields = ("previous_status", "new_status", "reason", "created_at")
+        read_only_fields = fields
 
 
 class HospitalProfileSerializer(serializers.ModelSerializer):
@@ -316,6 +448,8 @@ class HospitalProfileSerializer(serializers.ModelSerializer):
 
 
 class ApplicantHospitalApplicationSerializer(serializers.ModelSerializer):
+    status_events = HospitalApplicationEventSerializer(many=True, read_only=True)
+
     class Meta:
         model = Hospital
         fields = (
@@ -325,6 +459,7 @@ class ApplicantHospitalApplicationSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "rejection_reason",
+            "status_events",
         )
         read_only_fields = fields
 
@@ -332,6 +467,7 @@ class ApplicantHospitalApplicationSerializer(serializers.ModelSerializer):
 class PlatformHospitalSerializer(serializers.ModelSerializer):
     applicant_email = serializers.SerializerMethodField()
     status_events = serializers.SerializerMethodField()
+    documents = serializers.SerializerMethodField()
 
     class Meta:
         model = Hospital
@@ -366,6 +502,7 @@ class PlatformHospitalSerializer(serializers.ModelSerializer):
             "updated_at",
             "applicant_email",
             "status_events",
+            "documents",
         )
         read_only_fields = fields
 
@@ -394,6 +531,12 @@ class PlatformHospitalSerializer(serializers.ModelSerializer):
             }
             for event in obj.status_events.all()
         ]
+
+    def get_documents(self, obj):
+        documents = getattr(obj, "prefetched_application_documents", None)
+        if documents is None:
+            documents = obj.application_documents.all()
+        return HospitalApplicationDocumentSerializer(documents, many=True).data
 
 
 class HospitalDecisionSerializer(serializers.Serializer):

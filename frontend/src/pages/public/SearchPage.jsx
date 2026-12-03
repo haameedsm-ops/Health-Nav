@@ -2,12 +2,57 @@ import { useEffect, useMemo, useState } from 'react';
 import { Filter } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import Button from '../../components/ui/Button';
+import DoctorCard from '../../components/public/DoctorCard';
 import HospitalFilters from '../../components/public/HospitalFilters';
 import HospitalResults from '../../components/public/HospitalResults';
 import HospitalSearchForm from '../../components/public/HospitalSearchForm';
 import AuthFormMessage from '../../components/auth/AuthFormMessage';
+import { getApiErrorMessage } from '../../services/apiErrors';
+import { listDoctors } from '../../services/doctorService';
 import { listHospitals } from '../../services/hospitalService';
+import './directory-pages.css';
 import './search.css';
+
+function DoctorSearchResults({ query }) {
+  const [results, setResults] = useState({ doctors: [], error: '', loading: true });
+
+  useEffect(() => {
+    let active = true;
+    listDoctors({ name: query, page_size: 3 })
+      .then(({ results: doctors }) => {
+        if (active) setResults({ doctors, error: '', loading: false });
+      })
+      .catch((error) => {
+        if (active) {
+          setResults({
+            doctors: [],
+            error: getApiErrorMessage(error, 'Unable to search doctor profiles.'),
+            loading: false,
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [query]);
+
+  return (
+    <section className="hospital-search-page__doctor-results" aria-label="Doctor results">
+      <h2>Doctor matches</h2>
+      {results.loading && <p role="status">Searching doctor profiles…</p>}
+      {results.error && <AuthFormMessage>{results.error}</AuthFormMessage>}
+      {!results.loading && !results.error && results.doctors.length === 0 && (
+        <p>No doctors matched this search.</p>
+      )}
+      {results.doctors.length > 0 && (
+        <div className="hospital-search-page__doctor-grid">
+          {results.doctors.map((doctor) => <DoctorCard key={doctor.id} doctor={doctor} />)}
+        </div>
+      )}
+    </section>
+  );
+}
 
 export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -225,6 +270,9 @@ export default function SearchPage() {
           )}
         </section>
       </div>
+      {searchParams.get('q')?.trim() && (
+        <DoctorSearchResults key={searchParams.get('q')} query={searchParams.get('q').trim()} />
+      )}
     </div>
   );
 }

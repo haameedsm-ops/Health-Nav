@@ -20,6 +20,19 @@ export async function getMyDoctorStatus(options = {}) {
   return data;
 }
 
+export async function submitProfessionalVerification(payload, options = {}) {
+  const { data } = await api.post('/doctors/me/verification/', payload, options);
+  return data;
+}
+
+export async function uploadProfessionalVerificationDocument(payload, options = {}) {
+  const { data } = await api.post('/doctors/me/verification/documents/', payload, {
+    ...options,
+    headers: { 'Content-Type': 'multipart/form-data', ...options.headers },
+  });
+  return data;
+}
+
 export async function listMyAffiliations(params = {}, options = {}) {
   const { data } = await api.get('/doctors/affiliations/', { params, ...options });
   const results = getResults(data);

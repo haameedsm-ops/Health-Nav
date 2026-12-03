@@ -5,7 +5,6 @@ import {
   Building2,
   ClipboardList,
   FlaskConical,
-  HeartPulse,
   LayoutDashboard,
   Layers,
   LogOut,
@@ -20,6 +19,7 @@ import useAuth from '../auth/useAuth';
 import HospitalAdminProvider from '../context/HospitalAdminProvider';
 import useHospitalAdmin from '../context/useHospitalAdmin';
 import LogoutButton from '../components/auth/LogoutButton';
+import HealthNavLogo from '../components/common/HealthNavLogo';
 import {
   HOSPITAL_DOCTOR_REQUESTS_CHANGED_EVENT,
   listHospitalDoctorRequests,
@@ -136,10 +136,7 @@ function HospitalAdminContent({ user }) {
       >
         <div className="admin-sidebar__brand">
           <Link to="/" className="admin-sidebar__brand-text">
-            <span className="brand-link__icon" aria-hidden="true">
-              <HeartPulse size={18} />
-            </span>
-            <span>HealthNav</span>
+            <HealthNavLogo variant="light" />
           </Link>
           <button
             type="button"

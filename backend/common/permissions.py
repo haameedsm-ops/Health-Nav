@@ -85,13 +85,8 @@ class CanManageHospitalProfile(IsHospitalMember):
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
             return False
-        if request.method in ("GET", "HEAD", "OPTIONS"):
-            return True
         hospital = Hospital.objects.filter(pk=view.kwargs.get("hospital_id")).first()
-        return bool(
-            hospital
-            and hospital.status in (Hospital.Status.PENDING, Hospital.Status.APPROVED)
-        )
+        return bool(hospital and hospital.status == Hospital.Status.APPROVED)
 
 
 def get_authorized_membership(request, hospital=None):
@@ -114,7 +109,10 @@ class CanManagePendingHospitalApplication(BasePermission):
         if hospital_id is not None:
             queryset = queryset.filter(hospital_id=hospital_id)
         membership = queryset.first()
-        return bool(membership and membership.hospital.status == Hospital.Status.PENDING)
+        return bool(
+            membership
+            and membership.hospital.status == Hospital.Status.NEEDS_INFORMATION
+        )
 
 
 class CanManageApprovedHospital(BasePermission):

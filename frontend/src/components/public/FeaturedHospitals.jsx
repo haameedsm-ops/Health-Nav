@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import { Building2, MapPin } from 'lucide-react';
@@ -39,12 +39,22 @@ export default function FeaturedHospitals() {
   };
 
   return (
-    <section className="featured-hospitals" style={{ padding: 'var(--space-8)' }}>
-      <h2 style={{ fontSize: 'var(--text-2xl)', marginBottom: 'var(--space-4)' }}>
-        Featured Hospitals
-      </h2>
+    <section className="featured-hospitals homepage-section">
+      <div className="homepage-section__heading featured-hospitals__heading">
+        <div>
+          <p className="homepage-section__eyebrow">Discover care</p>
+          <h2>Featured Hospitals</h2>
+          <p>Explore hospitals listed on HealthNav and learn about their services.</p>
+        </div>
+        <Link to="/search" className="featured-hospitals__all-link">
+          Explore all hospitals
+        </Link>
+      </div>
       {isLoading && <p role="status">Loading featured hospitals…</p>}
       {error && <AuthFormMessage>{error}</AuthFormMessage>}
+      {!isLoading && !error && hospitals.length === 0 && (
+        <p className="featured-hospitals__empty">No hospitals are available to feature yet.</p>
+      )}
       <div className="featured-hospitals__grid">
         {hospitals.map((hospital) => (
           <Card key={hospital.id} className="featured-hospital-card">

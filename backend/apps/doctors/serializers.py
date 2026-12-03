@@ -2,17 +2,24 @@ import re
 
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.accounts.models import User
 from apps.hospitals.models import Department, Hospital
+from common.private_documents import validate_private_verification_document
 from common.validators import is_valid_phone_number
-from .models import DoctorHospitalAffiliation, DoctorProfile
+from .models import (
+    DoctorHospitalAffiliation,
+    DoctorProfile,
+    DoctorVerificationDocument,
+    DoctorVerificationEvent,
+)
 
 
 CURRENCY_PATTERN = re.compile(r"^[A-Z]{3}$")
-
-
+MAX_VERIFICATION_DOCUMENT_SIZE = 10 * 1024 * 1024
+MAX_VERIFICATION_DOCUMENTS = 10
 def normalize_text(value):
     return " ".join(value.strip().split())
 
@@ -43,8 +50,8 @@ class DoctorRegistrationSerializer(StrictInputMixin, serializers.Serializer):
     password = serializers.CharField(write_only=True, trim_whitespace=False)
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
     display_name = serializers.CharField(max_length=200, required=False)
-    qualifications = serializers.CharField(max_length=500)
-    specialization = serializers.CharField(max_length=150)
+    qualifications = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+    specialization = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
     experience_years = serializers.IntegerField(min_value=0, max_value=100, default=0)
     registration_number = serializers.CharField(max_length=100, required=False, allow_blank=True)
     biography = serializers.CharField(required=False, allow_blank=True)
@@ -95,16 +102,10 @@ class DoctorRegistrationSerializer(StrictInputMixin, serializers.Serializer):
         return value
 
     def validate_qualifications(self, value):
-        value = normalize_text(value)
-        if not value:
-            raise serializers.ValidationError("Qualifications are required.")
-        return value
+        return normalize_text(value) if value else ""
 
     def validate_specialization(self, value):
-        value = normalize_text(value)
-        if not value:
-            raise serializers.ValidationError("Specialization is required.")
-        return value
+        return normalize_text(value) if value else ""
 
     def validate_registration_number(self, value):
         return normalize_text(value) if value else ""
@@ -132,6 +133,72 @@ class DoctorRegistrationSerializer(StrictInputMixin, serializers.Serializer):
         return attrs
 
 
+class ProfessionalVerificationSubmissionSerializer(StrictInputMixin, serializers.Serializer):
+    professional_category = serializers.ChoiceField(choices=DoctorProfile.ProfessionalCategory.choices)
+    display_name = serializers.CharField(max_length=200)
+    qualifications = serializers.CharField(max_length=500)
+    specialization = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
+    registration_number = serializers.CharField(max_length=100)
+    issuing_council = serializers.CharField(max_length=255)
+    registration_date = serializers.DateField(required=False, allow_null=True)
+
+    def validate_display_name(self, value):
+        value = normalize_text(value)
+        if not value:
+            raise serializers.ValidationError("Professional name is required.")
+        return value
+
+    def validate_qualifications(self, value):
+        value = normalize_text(value)
+        if not value:
+            raise serializers.ValidationError("Qualification is required.")
+        return value
+
+    def validate_specialization(self, value):
+        return normalize_text(value) if value else ""
+
+    def validate_registration_number(self, value):
+        value = normalize_text(value)
+        if not value:
+            raise serializers.ValidationError("Professional registration number is required.")
+        return value
+
+    def validate_issuing_council(self, value):
+        value = normalize_text(value)
+        if not value:
+            raise serializers.ValidationError("Issuing council or authority is required.")
+        return value
+
+    def validate_registration_date(self, value):
+        if value and value > timezone.localdate():
+            raise serializers.ValidationError("Registration date cannot be in the future.")
+        return value
+
+
+class DoctorVerificationDocumentUploadSerializer(StrictInputMixin, serializers.Serializer):
+    document_type = serializers.ChoiceField(choices=DoctorVerificationDocument.DocumentType.choices)
+    file = serializers.FileField(write_only=True)
+
+    def validate_file(self, value):
+        validate_private_verification_document(value, MAX_VERIFICATION_DOCUMENT_SIZE)
+        return value
+
+    def validate(self, attrs):
+        doctor = self.context["doctor"]
+        if doctor.verification_documents.count() >= MAX_VERIFICATION_DOCUMENTS:
+            raise serializers.ValidationError(
+                {"file": "A maximum of 10 supporting documents can be submitted."}
+            )
+        return attrs
+
+
+class DoctorVerificationDocumentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DoctorVerificationDocument
+        fields = ("id", "document_type", "original_filename", "content_type", "created_at")
+        read_only_fields = fields
+
+
 class DoctorProfileSerializer(StrictInputMixin, serializers.ModelSerializer):
     email = serializers.EmailField(source="user.email", read_only=True)
 
@@ -145,6 +212,9 @@ class DoctorProfileSerializer(StrictInputMixin, serializers.ModelSerializer):
             "specialization",
             "experience_years",
             "registration_number",
+            "professional_category",
+            "issuing_council",
+            "registration_date",
             "biography",
             "languages",
             "consultation_fee",
@@ -158,6 +228,13 @@ class DoctorProfileSerializer(StrictInputMixin, serializers.ModelSerializer):
         read_only_fields = (
             "id",
             "email",
+            "display_name",
+            "qualifications",
+            "specialization",
+            "registration_number",
+            "professional_category",
+            "issuing_council",
+            "registration_date",
             "verification_status",
             "reviewed_at",
             "rejection_reason",
@@ -219,10 +296,55 @@ class DoctorProfileSerializer(StrictInputMixin, serializers.ModelSerializer):
 
 
 class DoctorStatusSerializer(serializers.ModelSerializer):
+    verification_documents = serializers.SerializerMethodField()
+    verification_events = serializers.SerializerMethodField()
+    requested_information = serializers.SerializerMethodField()
+
     class Meta:
         model = DoctorProfile
-        fields = ("id", "verification_status", "reviewed_at", "rejection_reason", "created_at", "updated_at")
+        fields = (
+            "id",
+            "display_name",
+            "qualifications",
+            "specialization",
+            "experience_years",
+            "registration_number",
+            "professional_category",
+            "issuing_council",
+            "registration_date",
+            "verification_status",
+            "reviewed_at",
+            "rejection_reason",
+            "requested_information",
+            "verification_documents",
+            "verification_events",
+            "created_at",
+            "updated_at",
+        )
         read_only_fields = fields
+
+    def get_verification_documents(self, obj):
+        return DoctorVerificationDocumentSerializer(
+            obj.verification_documents.all(),
+            many=True,
+        ).data
+
+    def get_verification_events(self, obj):
+        return [
+            {
+                "previous_status": event.previous_status or None,
+                "new_status": event.new_status,
+                "reason": event.reason,
+                "created_at": event.created_at,
+            }
+            for event in obj.verification_events.all()
+        ]
+
+    def get_requested_information(self, obj):
+        event = obj.verification_events.first()
+        if event and event.new_status == DoctorProfile.VerificationStatus.NEEDS_INFORMATION:
+            return event.reason
+        return ""
 
 
 class DoctorAffiliationRequestSerializer(StrictInputMixin, serializers.ModelSerializer):
@@ -377,12 +499,14 @@ class PublicDoctorAffiliationSerializer(serializers.ModelSerializer):
 
 class PublicDoctorSerializer(serializers.ModelSerializer):
     affiliations = serializers.SerializerMethodField()
+    credential_verified = serializers.SerializerMethodField()
 
     class Meta:
         model = DoctorProfile
         fields = (
             "id",
             "display_name",
+            "professional_category",
             "qualifications",
             "specialization",
             "experience_years",
@@ -390,8 +514,12 @@ class PublicDoctorSerializer(serializers.ModelSerializer):
             "languages",
             "consultation_fee",
             "currency",
+            "credential_verified",
             "affiliations",
         )
+
+    def get_credential_verified(self, doctor):
+        return doctor.verification_status == DoctorProfile.VerificationStatus.APPROVED
 
     def get_affiliations(self, doctor):
         affiliations = getattr(doctor, "public_affiliations", None)
@@ -407,6 +535,7 @@ class PublicDoctorSerializer(serializers.ModelSerializer):
 class PlatformDoctorSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(source="user.email", read_only=True)
     verification_events = serializers.SerializerMethodField()
+    verification_documents = serializers.SerializerMethodField()
 
     class Meta:
         model = DoctorProfile
@@ -418,6 +547,9 @@ class PlatformDoctorSerializer(serializers.ModelSerializer):
             "specialization",
             "experience_years",
             "registration_number",
+            "professional_category",
+            "issuing_council",
+            "registration_date",
             "biography",
             "languages",
             "consultation_fee",
@@ -427,6 +559,7 @@ class PlatformDoctorSerializer(serializers.ModelSerializer):
             "reviewed_by_id",
             "rejection_reason",
             "verification_events",
+            "verification_documents",
             "created_at",
             "updated_at",
         )
@@ -444,6 +577,12 @@ class PlatformDoctorSerializer(serializers.ModelSerializer):
             for event in doctor.verification_events.all()
         ]
 
+    def get_verification_documents(self, doctor):
+        return DoctorVerificationDocumentSerializer(
+            doctor.verification_documents.all(),
+            many=True,
+        ).data
+
 
 class DoctorDecisionSerializer(serializers.Serializer):
     reason = serializers.CharField(required=False, allow_blank=True, max_length=2000)
@@ -452,5 +591,5 @@ class DoctorDecisionSerializer(serializers.Serializer):
         reason = attrs.get("reason", "").strip()
         attrs["reason"] = reason
         if self.context.get("require_reason") and not reason:
-            raise serializers.ValidationError({"reason": "A reason is required for rejection."})
+            raise serializers.ValidationError({"reason": "A clear review reason is required."})
         return attrs

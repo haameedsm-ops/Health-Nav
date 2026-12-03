@@ -5,6 +5,8 @@ from .views import (
     PlatformDoctorRegistrationDetailView,
     PlatformDoctorRegistrationsView,
     RejectDoctorRegistrationView,
+    RequestDoctorInformationView,
+    PlatformDoctorVerificationDocumentView,
 )
 
 urlpatterns = [
@@ -24,5 +26,14 @@ urlpatterns = [
         RejectDoctorRegistrationView.as_view(),
         name="platform-doctor-reject",
     ),
+    path(
+        "registrations/<int:doctor_id>/request-information/",
+        RequestDoctorInformationView.as_view(),
+        name="platform-doctor-request-information",
+    ),
+    path(
+        "registrations/<int:doctor_id>/documents/<int:document_id>/",
+        PlatformDoctorVerificationDocumentView.as_view(),
+        name="platform-doctor-verification-document",
+    ),
 ]
-

@@ -222,7 +222,7 @@
 
 .platform-hospital__stats {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
   gap: var(--space-3);
 }
 
@@ -408,6 +408,26 @@
 
 .platform-hospital-details dd a {
   color: var(--color-primary);
+}
+
+.platform-hospital-documents {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.platform-hospital-documents li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.platform-hospital-documents li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .platform-hospital-form {

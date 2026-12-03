@@ -1,9 +1,12 @@
+from io import BytesIO
 from datetime import timedelta
 
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
-from django.db import connection
 from django.utils import timezone
+from PIL import Image
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
@@ -12,6 +15,8 @@ from apps.hospitals.models import (
     Department,
     Facility,
     Hospital,
+    HospitalApplicationDocument,
+    HospitalApplicationDocumentAccessEvent,
     HospitalAdminMembership,
     HospitalStatusEvent,
 )
@@ -29,7 +34,19 @@ class HospitalApiTests(TestCase):
         "contact_phone": "+91 98765 43210",
         "website": "https://northstar.example",
         "registration_number": "HN-2026-001",
+        "registration_type": "State Health Authority",
+        "authorized_representative": True,
     }
+
+    @staticmethod
+    def valid_document():
+        buffer = BytesIO()
+        Image.new("RGB", (1, 1), color="white").save(buffer, format="PNG")
+        return SimpleUploadedFile(
+            "hospital-registration.png",
+            buffer.getvalue(),
+            content_type="image/png",
+        )
 
     def setUp(self):
         self.client = APIClient()
@@ -75,10 +92,16 @@ class HospitalApiTests(TestCase):
     def register(self, user=None, payload=None):
         if user:
             self.client.force_authenticate(user=user)
+        payload = dict(payload or self.registration_payload)
+        payload.setdefault("registration_document", self.valid_document())
+        if not user:
+            payload.setdefault("full_name", "Authorized Representative")
+            payload.setdefault("email", "hospital-applicant@example.com")
+            payload.setdefault("password", "Strong-pass-123")
         return self.client.post(
             "/api/v1/hospitals/registration/",
-            payload or self.registration_payload,
-            format="json",
+            payload,
+            format="multipart",
         )
 
     def test_authenticated_registration_creates_pending_hospital_and_membership(self):
@@ -102,20 +125,60 @@ class HospitalApiTests(TestCase):
             1,
         )
 
-    def test_registration_requires_authentication(self):
+    def test_logged_out_registration_creates_account_and_pending_application(self):
         response = self.register()
-        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.status_code, 201, response.data)
+        applicant = User.objects.get(email="hospital-applicant@example.com")
+        self.assertTrue(applicant.check_password("Strong-pass-123"))
+        self.assertNotIn("password", response.data)
+        self.assertNotIn("access", response.data)
+        hospital = Hospital.objects.get(pk=response.data["hospital_id"])
+        self.assertEqual(hospital.status, Hospital.Status.PENDING)
+        self.assertTrue(
+            HospitalAdminMembership.objects.filter(
+                user=applicant,
+                hospital=hospital,
+                status=HospitalAdminMembership.Status.ACTIVE,
+            ).exists()
+        )
+        self.assertEqual(HospitalApplicationDocument.objects.filter(hospital=hospital).count(), 1)
+
+    def test_registration_rejects_duplicate_account(self):
+        User.objects.create_user(
+            email="hospital-applicant@example.com",
+            password="Strong-pass-123",
+            full_name="Existing Applicant",
+        )
+        response = self.register()
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(Hospital.objects.count(), 0)
+
+    def test_registration_rejects_invalid_document_content(self):
+        response = self.register(
+            self.applicant,
+            dict(
+                self.registration_payload,
+                registration_document=SimpleUploadedFile(
+                    "not-a-real-image.png",
+                    b"not a PNG file",
+                    content_type="image/png",
+                ),
+            ),
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Hospital.objects.count(), 0)
 
     def test_registration_validates_required_and_formatted_fields(self):
         self.client.force_authenticate(self.applicant)
         response = self.client.post(
             "/api/v1/hospitals/registration/",
             {"name": "Missing details"},
-            format="json",
+            format="multipart",
         )
         self.assertEqual(response.status_code, 400)
         invalid = dict(self.registration_payload, postal_code="12A", contact_email="not-an-email")
-        response = self.client.post("/api/v1/hospitals/registration/", invalid, format="json")
+        invalid["registration_document"] = self.valid_document()
+        response = self.client.post("/api/v1/hospitals/registration/", invalid, format="multipart")
         self.assertEqual(response.status_code, 400)
         for field, value in (
             ("name", "   "),
@@ -125,13 +188,18 @@ class HospitalApiTests(TestCase):
         ):
             response = self.client.post(
                 "/api/v1/hospitals/registration/",
-                dict(self.registration_payload, **{field: value}),
-                format="json",
+                dict(self.registration_payload, registration_document=self.valid_document(), **{field: value}),
+                format="multipart",
             )
             self.assertEqual(response.status_code, 400, (field, response.data))
 
     def test_registration_rejects_applicant_identity_or_status_overrides(self):
-        payload = dict(self.registration_payload, status="approved", applicant_id=self.other_user.pk)
+        payload = dict(
+            self.registration_payload,
+            registration_document=self.valid_document(),
+            status="approved",
+            applicant_id=self.other_user.pk,
+        )
         response = self.register(self.applicant, payload)
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Hospital.objects.count(), 0)
@@ -142,7 +210,11 @@ class HospitalApiTests(TestCase):
         self.assertEqual(response.status_code, 409, response.data)
 
     def test_duplicate_application_identity_returns_conflict(self):
-        payload = dict(self.registration_payload, registration_number="")
+        payload = dict(
+            self.registration_payload,
+            registration_number="HN-2026-NEW",
+            registration_document=self.valid_document(),
+        )
         self.create_hospital(
             name="Northstar Medical Centre",
             city="Pune",
@@ -176,7 +248,7 @@ class HospitalApiTests(TestCase):
         )
 
     def test_hospital_member_can_read_and_update_profile(self):
-        hospital = self.create_hospital()
+        hospital = self.create_hospital(status=Hospital.Status.APPROVED)
         self.make_member(self.applicant, hospital)
         self.client.force_authenticate(self.applicant)
         response = self.client.get(f"/api/v1/hospitals/{hospital.pk}/profile/")
@@ -192,7 +264,7 @@ class HospitalApiTests(TestCase):
         self.assertEqual(hospital.city, "Pune")
 
     def test_hospital_admin_cannot_write_protected_fields(self):
-        hospital = self.create_hospital()
+        hospital = self.create_hospital(status=Hospital.Status.APPROVED)
         self.make_member(self.applicant, hospital)
         self.client.force_authenticate(self.applicant)
         response = self.client.patch(
@@ -202,7 +274,7 @@ class HospitalApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 400)
         hospital.refresh_from_db()
-        self.assertEqual(hospital.status, Hospital.Status.PENDING)
+        self.assertEqual(hospital.status, Hospital.Status.APPROVED)
 
     def test_hospital_admin_cannot_access_another_hospital_profile(self):
         hospital = self.create_hospital()
@@ -231,7 +303,7 @@ class HospitalApiTests(TestCase):
             0,
         )
 
-    def test_pending_profile_can_be_edited_but_rejected_or_suspended_profile_is_read_only(self):
+    def test_pending_rejected_and_suspended_profiles_are_not_operationally_accessible(self):
         hospital = self.create_hospital()
         self.make_member(self.applicant, hospital)
         self.client.force_authenticate(self.applicant)
@@ -241,7 +313,7 @@ class HospitalApiTests(TestCase):
                 {"description": "Pending update"},
                 format="json",
             ).status_code,
-            200,
+            403,
         )
         hospital.status = Hospital.Status.REJECTED
         hospital.save()
@@ -265,7 +337,7 @@ class HospitalApiTests(TestCase):
         )
 
     def test_profile_validates_coordinates_bed_count_and_registration_number(self):
-        hospital = self.create_hospital()
+        hospital = self.create_hospital(status=Hospital.Status.APPROVED)
         self.make_member(self.applicant, hospital)
         self.client.force_authenticate(self.applicant)
         endpoint = f"/api/v1/hospitals/{hospital.pk}/profile/"
@@ -334,6 +406,73 @@ class HospitalApiTests(TestCase):
                 self.client.post(f"/api/v1/platform/hospitals/applications/{hospital.pk}/approve/").status_code,
                 403,
             )
+
+    def test_private_hospital_documents_are_admin_only_and_access_is_audited(self):
+        response = self.register()
+        self.assertEqual(response.status_code, 201, response.data)
+        hospital_id = response.data["hospital_id"]
+        document = HospitalApplicationDocument.objects.get(hospital_id=hospital_id)
+        endpoint = f"/api/v1/platform/hospitals/applications/{hospital_id}/documents/{document.pk}/"
+
+        self.client.force_authenticate(user=None)
+        self.assertEqual(self.client.get(endpoint).status_code, 401)
+        self.client.force_authenticate(self.applicant)
+        self.assertEqual(self.client.get(endpoint).status_code, 403)
+        self.assertEqual(HospitalApplicationDocumentAccessEvent.objects.count(), 0)
+
+        self.client.force_authenticate(self.platform_admin)
+        downloaded = self.client.get(endpoint)
+        self.assertEqual(downloaded.status_code, 200)
+        self.assertEqual(downloaded["Cache-Control"], "private, no-store")
+        self.assertEqual(HospitalApplicationDocumentAccessEvent.objects.count(), 1)
+
+    def test_platform_admin_can_request_information_and_applicant_can_resubmit(self):
+        hospital = self.create_hospital()
+        self.make_member(self.applicant, hospital)
+        self.client.force_authenticate(self.platform_admin)
+        request_info = self.client.post(
+            f"/api/v1/platform/hospitals/applications/{hospital.pk}/request-information/",
+            {"reason": "Please provide a current registration certificate."},
+            format="json",
+        )
+        self.assertEqual(request_info.status_code, 200, request_info.data)
+        hospital.refresh_from_db()
+        self.assertEqual(hospital.status, Hospital.Status.NEEDS_INFORMATION)
+
+        self.client.force_authenticate(self.applicant)
+        response = self.client.post(
+            f"/api/v1/hospitals/{hospital.pk}/application-response/",
+            {"response": "The certificate is current and attached."},
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        hospital.refresh_from_db()
+        self.assertEqual(hospital.status, Hospital.Status.RESUBMITTED)
+        self.assertTrue(
+            hospital.status_events.filter(
+                new_status=Hospital.Status.RESUBMITTED,
+                actor=self.applicant,
+            ).exists()
+        )
+
+    def test_pending_hospital_cannot_use_operational_management_api(self):
+        hospital = self.create_hospital()
+        self.make_member(self.applicant, hospital)
+        self.client.force_authenticate(self.applicant)
+        self.assertEqual(
+            self.client.get(f"/api/v1/hospitals/{hospital.pk}/profile/").status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(f"/api/v1/hospitals/{hospital.pk}/departments/").status_code,
+            403,
+        )
+        hospital.status = Hospital.Status.APPROVED
+        hospital.save()
+        self.assertEqual(
+            self.client.get(f"/api/v1/hospitals/{hospital.pk}/departments/").status_code,
+            200,
+        )
 
     def test_platform_admin_approves_only_pending_hospital(self):
         hospital = self.create_hospital()

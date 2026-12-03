@@ -1,4 +1,3 @@
-// Home Call‑to‑Action component – encourages hospital admins to register
 import { useNavigate } from 'react-router-dom';
 import Button from '../../components/ui/Button';
 

@@ -3,8 +3,10 @@ import { useSearchParams } from 'react-router-dom';
 import {
   Building2,
   Check,
+  ClipboardCheck,
   Clock3,
   Eye,
+  FileDown,
   MapPin,
   Search,
   ShieldCheck,
@@ -25,21 +27,41 @@ import {
 import { getApiErrorMessage } from '../../services/apiErrors';
 import {
   changePlatformHospitalStatus,
+  downloadPlatformHospitalDocument,
   getPlatformHospital,
   listPlatformHospitals,
 } from '../../services/platformHospitalService';
 import './platform-hospitals.css';
 
-const statuses = ['pending', 'approved', 'rejected', 'suspended'];
+const statuses = [
+  'pending',
+  'under_review',
+  'needs_information',
+  'resubmitted',
+  'approved',
+  'rejected',
+  'suspended',
+];
 const statusNames = {
   pending: 'Pending',
+  under_review: 'Under review',
+  needs_information: 'Additional information required',
+  resubmitted: 'Resubmitted',
   approved: 'Approved',
   rejected: 'Rejected',
   suspended: 'Suspended',
 };
 
 function statusVariant(status) {
-  return ({ pending: 'warning', approved: 'success', rejected: 'error', suspended: 'neutral' })[status] || 'neutral';
+  return ({
+    pending: 'warning',
+    under_review: 'info',
+    needs_information: 'warning',
+    resubmitted: 'info',
+    approved: 'success',
+    rejected: 'error',
+    suspended: 'neutral',
+  })[status] || 'neutral';
 }
 
 function formatDate(value) {
@@ -50,7 +72,12 @@ function formatDate(value) {
     : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-function HospitalDetails({ hospital }) {
+function HospitalDetails({
+  hospital,
+  onDownloadDocument,
+  downloadingDocumentId,
+  documentError,
+}) {
   const address = [hospital.address, hospital.city, hospital.state, hospital.postal_code]
     .filter(Boolean)
     .join(', ');
@@ -98,6 +125,30 @@ function HospitalDetails({ hospital }) {
           </div>
         ))}
         <div className="platform-hospital-details__wide">
+          <dt>Supporting documents</dt>
+          <dd>
+            {hospital.documents?.length ? (
+              <ul className="platform-hospital-documents">
+                {hospital.documents.map((document) => (
+                  <li key={document.id}>
+                    <span>{document.original_filename} · {formatDate(document.created_at)}</span>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => onDownloadDocument(document)}
+                      disabled={downloadingDocumentId === document.id}
+                    >
+                      <FileDown size={14} aria-hidden="true" />
+                      {downloadingDocumentId === document.id ? 'Downloading…' : 'Download securely'}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : 'No supporting documents were submitted.'}
+            {documentError && <ManagementNotice variant="error">{documentError}</ManagementNotice>}
+          </dd>
+        </div>
+        <div className="platform-hospital-details__wide">
           <dt>Status history</dt>
           <dd>
             {hospital.status_events?.length ? (
@@ -120,8 +171,10 @@ function HospitalDetails({ hospital }) {
 
 function StatusChangeDialog({ hospital, action, onCancel, onConfirm, saving, error }) {
   const [reason, setReason] = useState('');
-  const requiresReason = action === 'reject' || action === 'suspend';
+  const requiresReason = ['reject', 'suspend', 'request_information'].includes(action);
   const actionLabels = {
+    begin_review: 'Begin review',
+    request_information: 'Request additional information',
     approve: 'Approve application',
     reject: 'Reject application',
     suspend: 'Suspend hospital',
@@ -141,7 +194,9 @@ function StatusChangeDialog({ hospital, action, onCancel, onConfirm, saving, err
       {error && <ManagementNotice variant="error">{error}</ManagementNotice>}
       {requiresReason && (
         <div className="platform-hospital-form__field">
-          <label className="ui-field__label" htmlFor="hospital-status-reason">Reason <span aria-hidden="true">*</span></label>
+          <label className="ui-field__label" htmlFor="hospital-status-reason">
+            {action === 'request_information' ? 'Information requested' : 'Reason'} <span aria-hidden="true">*</span>
+          </label>
           <textarea
             id="hospital-status-reason"
             className="management-form__textarea"
@@ -164,12 +219,22 @@ function StatusChangeDialog({ hospital, action, onCancel, onConfirm, saving, err
 }
 
 function HospitalActions({ hospital, onView, onStatus }) {
+  const canReview = ['pending', 'resubmitted'].includes(hospital.status);
+  const canDecide = ['pending', 'under_review', 'resubmitted'].includes(hospital.status);
   return (
     <div className="platform-hospital__actions" aria-label={`Actions for ${hospital.name}`}>
       <Button variant="ghost" size="sm" onClick={onView} aria-label={`View ${hospital.name}`}>
         <Eye size={14} aria-hidden="true" />View
       </Button>
-      {hospital.status === 'pending' && <>
+      {canReview && (
+        <Button variant="ghost" size="sm" onClick={() => onStatus('begin_review')} aria-label={`Begin review of ${hospital.name}`}>
+          <ClipboardCheck size={14} aria-hidden="true" />Review
+        </Button>
+      )}
+      {canDecide && <>
+        <Button variant="ghost" size="sm" onClick={() => onStatus('request_information')} aria-label={`Request information from ${hospital.name}`}>
+          <FileDown size={14} aria-hidden="true" />Request info
+        </Button>
         <Button variant="ghost" size="sm" onClick={() => onStatus('approve')} aria-label={`Approve ${hospital.name}`}>
           <Check size={14} aria-hidden="true" />Approve
         </Button>
@@ -270,6 +335,7 @@ export default function PlatformHospitalDirectoryLivePage({ approvalsOnly = fals
   const [actionError, setActionError] = useState('');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [documentState, setDocumentState] = useState({ id: null, downloadingId: null, error: '' });
 
   const requestKey = JSON.stringify({ search: search.trim(), status, page, retryCount });
   useEffect(() => {
@@ -371,6 +437,33 @@ export default function PlatformHospitalDirectoryLivePage({ approvalsOnly = fals
     }
   }
 
+  async function downloadDocument(document) {
+    if (!detail.hospital) return;
+    setDocumentState({ id: detail.hospital.id, downloadingId: document.id, error: '' });
+    try {
+      const blob = await downloadPlatformHospitalDocument(detail.hospital.id, document.id);
+      const url = URL.createObjectURL(blob);
+      const link = window.document.createElement('a');
+      link.href = url;
+      const extension = {
+        'application/pdf': '.pdf',
+        'image/png': '.png',
+        'image/jpeg': '.jpg',
+      }[document.content_type] || '';
+      link.download = `hospital-registration-${detail.hospital.id}-${document.id}${extension}`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (requestError) {
+      setDocumentState({
+        id: detail.hospital.id,
+        downloadingId: null,
+        error: getApiErrorMessage(requestError, 'Unable to securely download this document.'),
+      });
+    } finally {
+      setDocumentState((current) => ({ ...current, downloadingId: null }));
+    }
+  }
+
   function clearFilters() {
     updateDirectoryParams((next) => {
       next.delete('search');
@@ -389,6 +482,9 @@ export default function PlatformHospitalDirectoryLivePage({ approvalsOnly = fals
       {[
         ['Matching hospitals', count, Building2, 'teal'],
         ['Pending', statusCounts?.pending || 0, Clock3, 'amber'],
+        ['Under review', statusCounts?.under_review || 0, ClipboardCheck, 'blue'],
+        ['Needs information', statusCounts?.needs_information || 0, FileDown, 'amber'],
+        ['Resubmitted', statusCounts?.resubmitted || 0, Clock3, 'blue'],
         ['Approved', statusCounts?.approved || 0, Check, 'green'],
         ['Rejected', statusCounts?.rejected || 0, X, 'blue'],
         ['Suspended', statusCounts?.suspended || 0, ShieldOff, 'amber'],
@@ -501,12 +597,29 @@ export default function PlatformHospitalDirectoryLivePage({ approvalsOnly = fals
             </div>
           ) : detail.hospital && detail.id === dialog.hospital.id ? (
             <>
-              <HospitalDetails hospital={detail.hospital} />
+              <HospitalDetails
+                hospital={detail.hospital}
+                onDownloadDocument={downloadDocument}
+                downloadingDocumentId={documentState.id === detail.hospital.id ? documentState.downloadingId : null}
+                documentError={documentState.id === detail.hospital.id ? documentState.error : ''}
+              />
               <div className="management-form__footer">
                 <Button variant="secondary" onClick={() => setDialog(null)}>Close</Button>
-                {detail.hospital.status === 'pending' && <>
-                  <Button variant="secondary" onClick={() => { setActionError(''); setDialog({ ...dialog, mode: 'status', hospital: detail.hospital, action: 'reject' }); }}><X size={15} aria-hidden="true" />Reject</Button>
-                  <Button onClick={() => { setActionError(''); setDialog({ ...dialog, mode: 'status', hospital: detail.hospital, action: 'approve' }); }}><Check size={15} aria-hidden="true" />Approve</Button>
+                {['pending', 'resubmitted'].includes(detail.hospital.status) && (
+                  <Button variant="secondary" onClick={() => { setActionError(''); setDialog({ ...dialog, mode: 'status', hospital: detail.hospital, action: 'begin_review' }); }}>
+                    <ClipboardCheck size={15} aria-hidden="true" />Begin review
+                  </Button>
+                )}
+                {['pending', 'under_review', 'resubmitted'].includes(detail.hospital.status) && <>
+                  <Button variant="secondary" onClick={() => { setActionError(''); setDialog({ ...dialog, mode: 'status', hospital: detail.hospital, action: 'request_information' }); }}>
+                    <FileDown size={15} aria-hidden="true" />Request information
+                  </Button>
+                  <Button variant="secondary" onClick={() => { setActionError(''); setDialog({ ...dialog, mode: 'status', hospital: detail.hospital, action: 'reject' }); }}>
+                    <X size={15} aria-hidden="true" />Reject
+                  </Button>
+                  <Button onClick={() => { setActionError(''); setDialog({ ...dialog, mode: 'status', hospital: detail.hospital, action: 'approve' }); }}>
+                    <Check size={15} aria-hidden="true" />Approve
+                  </Button>
                 </>}
               </div>
             </>
@@ -515,7 +628,14 @@ export default function PlatformHospitalDirectoryLivePage({ approvalsOnly = fals
       )}
       {dialog?.mode === 'status' && (
         <ManagementDialog
-          title={dialog.action === 'reject' ? 'Reject hospital application?' : dialog.action === 'suspend' ? 'Suspend hospital?' : dialog.action === 'reinstate' ? 'Reinstate hospital?' : 'Approve hospital?'}
+          title={{
+            begin_review: 'Begin hospital application review?',
+            request_information: 'Request additional information?',
+            reject: 'Reject hospital application?',
+            suspend: 'Suspend hospital?',
+            reinstate: 'Reinstate hospital?',
+            approve: 'Approve hospital application?',
+          }[dialog.action]}
           description="This status change is enforced and recorded by the backend."
           onClose={() => { if (!saving) setDialog(null); }}
         >

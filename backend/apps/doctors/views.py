@@ -1,8 +1,9 @@
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
-from django.db import IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, transaction
 from django.db.models import Prefetch, Q
+from django.http import FileResponse, Http404
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -21,6 +22,8 @@ from .models import (
     DoctorAffiliationEvent,
     DoctorHospitalAffiliation,
     DoctorProfile,
+    DoctorVerificationDocument,
+    DoctorVerificationDocumentAccessEvent,
     DoctorVerificationEvent,
 )
 from .serializers import (
@@ -30,10 +33,13 @@ from .serializers import (
     DoctorProfileSerializer,
     DoctorRegistrationSerializer,
     DoctorStatusSerializer,
+    DoctorVerificationDocumentSerializer,
+    DoctorVerificationDocumentUploadSerializer,
     HospitalAffiliationRequestSerializer,
     HospitalDoctorSerializer,
     PlatformDoctorSerializer,
     PublicDoctorSerializer,
+    ProfessionalVerificationSubmissionSerializer,
 )
 
 
@@ -56,8 +62,8 @@ class DoctorRegistrationView(APIView):
                 profile = DoctorProfile.objects.create(
                     user=user,
                     display_name=data["display_name"],
-                    qualifications=data["qualifications"],
-                    specialization=data["specialization"],
+                    qualifications=data.get("qualifications", ""),
+                    specialization=data.get("specialization", ""),
                     experience_years=data["experience_years"],
                     registration_number=data.get("registration_number", ""),
                     biography=data.get("biography", ""),
@@ -68,8 +74,8 @@ class DoctorRegistrationView(APIView):
                 DoctorVerificationEvent.objects.create(
                     doctor=profile,
                     previous_status="",
-                    new_status=DoctorProfile.VerificationStatus.PENDING,
-                    reason="Doctor profile submitted for verification.",
+                    new_status=DoctorProfile.VerificationStatus.NOT_SUBMITTED,
+                    reason="Professional account created; verification not yet submitted.",
                 )
         except IntegrityError as exc:
             raise ConflictError("An account or doctor profile with these details already exists.") from exc
@@ -119,7 +125,143 @@ class DoctorMeStatusView(APIView):
     permission_classes = [IsDoctor]
 
     def get(self, request):
-        return Response(DoctorStatusSerializer(doctor_profile_for_user(request.user)).data)
+        profile = doctor_profile_for_user(request.user)
+        profile = DoctorProfile.objects.prefetch_related(
+            "verification_documents",
+            "verification_events",
+        ).get(pk=profile.pk)
+        return Response(DoctorStatusSerializer(profile).data)
+
+
+class DoctorVerificationSubmissionView(APIView):
+    permission_classes = [IsDoctor]
+
+    def post(self, request):
+        serializer = ProfessionalVerificationSubmissionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            with transaction.atomic():
+                doctor = DoctorProfile.objects.select_for_update().get(user=request.user)
+                previous_status = doctor.verification_status
+                allowed_statuses = (
+                    DoctorProfile.VerificationStatus.NOT_SUBMITTED,
+                    DoctorProfile.VerificationStatus.NEEDS_INFORMATION,
+                    DoctorProfile.VerificationStatus.APPROVED,
+                )
+                if previous_status not in allowed_statuses:
+                    raise ConflictError("This verification application cannot be submitted in its current status.")
+
+                for field, value in serializer.validated_data.items():
+                    setattr(doctor, field, value)
+                doctor.verification_status = (
+                    DoctorProfile.VerificationStatus.PENDING
+                    if previous_status == DoctorProfile.VerificationStatus.NOT_SUBMITTED
+                    else DoctorProfile.VerificationStatus.RESUBMITTED
+                )
+                doctor.reviewed_at = None
+                doctor.reviewed_by = None
+                doctor.rejection_reason = ""
+                doctor.save(
+                    update_fields=[
+                        *serializer.validated_data.keys(),
+                        "verification_status",
+                        "reviewed_at",
+                        "reviewed_by",
+                        "rejection_reason",
+                        "updated_at",
+                    ]
+                )
+                DoctorVerificationEvent.objects.create(
+                    doctor=doctor,
+                    previous_status=previous_status,
+                    new_status=doctor.verification_status,
+                    reason="Professional verification application submitted.",
+                    actor=request.user,
+                )
+        except DoctorProfile.DoesNotExist as exc:
+            raise Http404 from exc
+        return Response(DoctorStatusSerializer(doctor).data)
+
+
+class DoctorVerificationDocumentListCreateView(APIView):
+    permission_classes = [IsDoctor]
+
+    def get(self, request):
+        doctor = doctor_profile_for_user(request.user)
+        return Response(
+            DoctorVerificationDocumentSerializer(
+                doctor.verification_documents.all(),
+                many=True,
+            ).data
+        )
+
+    def post(self, request):
+        document = None
+        try:
+            with transaction.atomic():
+                doctor = DoctorProfile.objects.select_for_update().get(user=request.user)
+                allowed_statuses = (
+                    DoctorProfile.VerificationStatus.NOT_SUBMITTED,
+                    DoctorProfile.VerificationStatus.NEEDS_INFORMATION,
+                    DoctorProfile.VerificationStatus.APPROVED,
+                )
+                if doctor.verification_status not in allowed_statuses:
+                    raise ConflictError("Documents can only be added before submission or when updates are requested.")
+                serializer = DoctorVerificationDocumentUploadSerializer(
+                    data=request.data,
+                    context={"doctor": doctor},
+                )
+                serializer.is_valid(raise_exception=True)
+                uploaded_file = serializer.validated_data["file"]
+                suffix = uploaded_file.name.rsplit(".", 1)[-1].lower()
+                content_types = {
+                    "pdf": "application/pdf",
+                    "png": "image/png",
+                    "jpg": "image/jpeg",
+                    "jpeg": "image/jpeg",
+                }
+                document = DoctorVerificationDocument.objects.create(
+                    doctor=doctor,
+                    document_type=serializer.validated_data["document_type"],
+                    file=uploaded_file,
+                    original_filename=uploaded_file.name,
+                    content_type=content_types[suffix],
+                )
+        except DoctorProfile.DoesNotExist as exc:
+            raise Http404 from exc
+        except DatabaseError:
+            if document is not None and document.file:
+                document.file.delete(save=False)
+            raise
+        return Response(
+            DoctorVerificationDocumentSerializer(document).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class PlatformDoctorVerificationDocumentView(APIView):
+    permission_classes = [IsPlatformAdmin]
+
+    def get(self, request, doctor_id, document_id):
+        document = get_object_or_404(
+            DoctorVerificationDocument.objects.select_related("doctor"),
+            pk=document_id,
+            doctor_id=doctor_id,
+        )
+        document_file = document.file.open("rb")
+        DoctorVerificationDocumentAccessEvent.objects.create(
+            document=document,
+            actor=request.user,
+        )
+        response = FileResponse(
+            document_file,
+            content_type=document.content_type,
+            as_attachment=True,
+            filename=f"professional-verification-{document.pk}.{document.file.name.rsplit('.', 1)[-1]}",
+        )
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
+        return response
 
 
 class DoctorAffiliationListCreateView(generics.ListCreateAPIView):
@@ -443,7 +585,8 @@ class PlatformDoctorRegistrationsView(generics.ListAPIView):
 
     def get_queryset(self):
         queryset = DoctorProfile.objects.select_related("user", "reviewed_by").prefetch_related(
-            "verification_events"
+            "verification_events",
+            "verification_documents",
         )
         requested_status = self.request.query_params.get("status", "").strip()
         if requested_status:
@@ -453,6 +596,10 @@ class PlatformDoctorRegistrationsView(generics.ListAPIView):
                     {"status": f"Choose one of: {', '.join(sorted(valid))}."}
                 )
             queryset = queryset.filter(verification_status=requested_status)
+        else:
+            queryset = queryset.exclude(
+                verification_status=DoctorProfile.VerificationStatus.NOT_SUBMITTED
+            )
         return queryset
 
 
@@ -460,7 +607,8 @@ class PlatformDoctorRegistrationDetailView(generics.RetrieveAPIView):
     permission_classes = [IsPlatformAdmin]
     serializer_class = PlatformDoctorSerializer
     queryset = DoctorProfile.objects.select_related("user", "reviewed_by").prefetch_related(
-        "verification_events"
+        "verification_events",
+        "verification_documents",
     )
     lookup_url_kwarg = "doctor_id"
 
@@ -469,6 +617,10 @@ class PlatformDoctorDecisionView(APIView):
     permission_classes = [IsPlatformAdmin]
     target_status = None
     require_reason = False
+    allowed_from = (
+        DoctorProfile.VerificationStatus.PENDING,
+        DoctorProfile.VerificationStatus.RESUBMITTED,
+    )
 
     def post(self, request, doctor_id):
         decision = DoctorDecisionSerializer(
@@ -480,8 +632,25 @@ class PlatformDoctorDecisionView(APIView):
         try:
             with transaction.atomic():
                 doctor = DoctorProfile.objects.select_for_update().get(pk=doctor_id)
-                if doctor.verification_status != DoctorProfile.VerificationStatus.PENDING:
-                    raise ConflictError("Only pending doctor profiles can be reviewed.")
+                if doctor.verification_status not in self.allowed_from:
+                    raise ConflictError("Only submitted doctor applications can be reviewed.")
+                if self.target_status == DoctorProfile.VerificationStatus.APPROVED:
+                    required_fields = {
+                        "professional_category": doctor.professional_category,
+                        "qualifications": doctor.qualifications,
+                        "registration_number": doctor.registration_number,
+                        "issuing_council": doctor.issuing_council,
+                    }
+                    missing_fields = [
+                        field for field, value in required_fields.items() if not value.strip()
+                    ]
+                    if missing_fields:
+                        raise serializers.ValidationError(
+                            {
+                                field: "This professional credential is required before approval."
+                                for field in missing_fields
+                            }
+                        )
                 previous_status = doctor.verification_status
                 doctor.verification_status = self.target_status
                 doctor.reviewed_at = timezone.now()
@@ -516,4 +685,9 @@ class ApproveDoctorRegistrationView(PlatformDoctorDecisionView):
 
 class RejectDoctorRegistrationView(PlatformDoctorDecisionView):
     target_status = DoctorProfile.VerificationStatus.REJECTED
+    require_reason = True
+
+
+class RequestDoctorInformationView(PlatformDoctorDecisionView):
+    target_status = DoctorProfile.VerificationStatus.NEEDS_INFORMATION
     require_reason = True

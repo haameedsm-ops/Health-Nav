@@ -27,10 +27,12 @@ const features = [
 
 export default function WhyHealthNav() {
   return (
-    <section className="why-healthnav" style={{ padding: 'var(--space-8)', backgroundColor: 'var(--bg-surface-muted)' }}>
-      <h2 style={{ fontSize: 'var(--text-2xl)', marginBottom: 'var(--space-6)', textAlign: 'center' }}>
-        Why HealthNav?
-      </h2>
+    <section className="why-healthnav homepage-section">
+      <div className="homepage-section__heading">
+        <p className="homepage-section__eyebrow">Better informed care decisions</p>
+        <h2>Why Choose HealthNav?</h2>
+        <p>Useful information, brought together to help you explore with confidence.</p>
+      </div>
       <div className="why-healthnav__grid">
         {features.map((f) => {
           const Icon = f.icon;

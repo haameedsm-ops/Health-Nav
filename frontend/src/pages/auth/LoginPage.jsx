@@ -6,6 +6,7 @@ import Input from '../../components/ui/Input';
 import PasswordField from '../../components/auth/PasswordField';
 import AuthFormMessage from '../../components/auth/AuthFormMessage';
 import useAuth from '../../auth/useAuth';
+import { getAuthenticatedLandingPath } from '../../auth/routeAccess';
 import { getApiErrorMessage } from '../../services/apiErrors';
 import { validateEmail } from '../../utils/formValidation';
 import './auth-pages.css';
@@ -44,7 +45,14 @@ export default function LoginPage() {
 
     setIsSubmitting(true);
     try {
-      await login(email.trim(), password);
+      const user = await login(email.trim(), password);
+      const requestedPath = location.state?.from;
+      const destination = user.roles?.includes('patient')
+        ? '/'
+        : requestedPath
+          ? `${requestedPath.pathname || '/'}${requestedPath.search || ''}${requestedPath.hash || ''}`
+          : getAuthenticatedLandingPath(user);
+      navigate(destination, { replace: true });
     } catch (error) {
       setMessage(getApiErrorMessage(error, 'We could not sign you in. Please try again.'));
     } finally {
@@ -102,7 +110,7 @@ export default function LoginPage() {
       </form>
 
       <div className="auth-page__links">
-        <p>New to HealthNav? <Link to="/register">Create a patient account</Link></p>
+        <p>New to HealthNav? <Link to="/register">Get started</Link></p>
         <p>Represent a hospital? <Link to="/register/hospital">Register your hospital</Link></p>
       </div>
     </div>

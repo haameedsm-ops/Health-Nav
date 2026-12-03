@@ -1,4 +1,3 @@
-// How It Works component – three simple steps
 import { Search, Layers, CheckCircle } from 'lucide-react';
 import Card from '../../components/ui/Card';
 
@@ -25,19 +24,12 @@ const steps = [
 
 export default function HowItWorks() {
   return (
-    <section
-      className="how-it-works"
-      style={{ padding: 'var(--space-8)' }}
-    >
-      <h2
-        style={{
-          fontSize: 'var(--text-2xl)',
-          marginBottom: 'var(--space-6)',
-          textAlign: 'center',
-        }}
-      >
-        How It Works
-      </h2>
+    <section className="how-it-works homepage-section">
+      <div className="homepage-section__heading">
+        <p className="homepage-section__eyebrow">Simple by design</p>
+        <h2>How HealthNav Works</h2>
+        <p>Make a more informed choice in three straightforward steps.</p>
+      </div>
 
       <div className="how-it-works__grid">
         {steps.map((s) => {

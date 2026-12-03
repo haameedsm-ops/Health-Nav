@@ -37,9 +37,18 @@ export function RequireAuthentication({ children, role }) {
       ? hasHospitalMembership(user)
       : role === 'doctor'
         ? user.roles?.includes('doctor')
-      : true;
+        : role === 'patient'
+          ? user.roles?.includes('patient')
+          : true;
 
   if (!allowed) {
+    const hasUnapprovedHospitalApplication = user.hospital_memberships?.some(
+      (membership) =>
+        membership.status === 'active' && membership.hospital_status !== 'approved',
+    );
+    if (role === 'hospital_admin' && hasUnapprovedHospitalApplication) {
+      return <Navigate to="/hospital/application" replace />;
+    }
     return (
       <main className="auth-page auth-route-denied">
         <h1>Access restricted</h1>

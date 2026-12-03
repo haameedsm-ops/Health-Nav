@@ -1,5 +1,16 @@
-import { useNavigate } from 'react-router-dom';
-import { HeartPulse, Bone, Brain, Baby, Stethoscope, ShieldCheck } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  HeartPulse,
+  Bone,
+  Brain,
+  Baby,
+  Stethoscope,
+  ShieldCheck,
+  Building2,
+  UsersRound,
+  Layers,
+  ArrowUpRight,
+} from 'lucide-react';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 
@@ -12,6 +23,12 @@ const departments = [
   { name: 'General Medicine', slug: 'general-medicine', icon: Stethoscope },
 ];
 
+const exploreLinks = [
+  { to: '/search', label: 'Hospitals', description: 'Find care near you', icon: Building2 },
+  { to: '/doctors', label: 'Doctors', description: 'Meet healthcare professionals', icon: UsersRound },
+  { to: '/departments', label: 'Departments', description: 'Browse areas of care', icon: Layers },
+];
+
 export default function PopularDepartments() {
   const navigate = useNavigate();
 
@@ -21,10 +38,27 @@ export default function PopularDepartments() {
   };
 
   return (
-    <section className="popular-depts" style={{ padding: 'var(--space-8)' }}>
-      <h2 style={{ fontSize: 'var(--text-2xl)', marginBottom: 'var(--space-4)' }}>
-        Popular Departments
-      </h2>
+    <section className="popular-depts homepage-section">
+      <div className="homepage-section__heading">
+        <p className="homepage-section__eyebrow">Explore HealthNav</p>
+        <h2>Explore Hospitals, Doctors and Departments</h2>
+        <p>Start with the care, specialist or service you are looking for.</p>
+      </div>
+      <div className="popular-depts__explore-grid">
+        {exploreLinks.map(({ to, label, description, icon: Icon }) => (
+          <Link className="popular-depts__explore-link" key={to} to={to}>
+            <Card className="popular-depts__explore-card">
+              <span className="popular-depts__explore-icon"><Icon size={22} aria-hidden="true" /></span>
+              <span className="popular-depts__explore-copy">
+                <strong>{label}</strong>
+                <small>{description}</small>
+              </span>
+              <ArrowUpRight size={18} aria-hidden="true" />
+            </Card>
+          </Link>
+        ))}
+      </div>
+      <h3 className="popular-depts__subheading">Browse popular departments</h3>
       <div className="popular-depts__grid">
         {departments.map((dept) => {
           const Icon = dept.icon;

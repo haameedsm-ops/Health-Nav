@@ -27,9 +27,9 @@
 | `POST /auth/password-reset/confirm/` | Public password reset confirmation | `token`, `new_password`, `confirm_password` | `200` success; the token is consumed and outstanding refresh tokens are blacklisted |
 | `GET /auth/me/` | Authenticated account, any role | None | User summary: `id`, `full_name`, `email`, `phone`, activation/verification status, active `roles`, and active `hospital_memberships` |
 | `PATCH /auth/me/` | Authenticated account, any role | `full_name`, `phone` | Updated user summary; role/email/activation/membership fields are read-only |
-| `POST /auth/register/doctor/` | Public doctor registration | `full_name`, `email`, `password`, `qualifications`, `specialization`; optional `phone`, `display_name`, `experience_years`, `registration_number`, `biography`, `languages`, `consultation_fee`, `currency` | `201` `{success, profile, access}`; refresh JWT is an HttpOnly cookie; profile starts pending |
+| `POST /auth/register/doctor/` | Public doctor account registration | `full_name`, `email`, `password`; optional `phone`, `display_name`, `qualifications`, `specialization`, `experience_years`, `registration_number`, `biography`, `languages`, `consultation_fee`, `currency` | `201` `{success, profile, access}`; refresh JWT is an HttpOnly cookie; credentials are not submitted or verified and profile starts `not_submitted` |
 
-Patient/doctor duplicate registration and field validation return `400`. Hospital registration is not a public account-creation endpoint: the applicant must first authenticate.
+Patient/doctor duplicate registration and field validation return `400`. Hospital registration is public and creates the authorized representative account and pending hospital application in one transaction. Duplicate identities return `409`; credentials are never returned and the applicant is not automatically logged in. Email verification/email notifications are not configured, so the applicant uses the supplied email/password to sign in and view application status.
 
 Example patient registration:
 
@@ -61,35 +61,47 @@ The frontend keeps the access token in memory, sends it as a Bearer token for au
 
 | Method and URL | Purpose / access | Request fields | Success response |
 |---|---|---|---|
-| `POST /hospitals/registration/` | Authenticated applicant; creates pending hospital, active membership, and initial status event transactionally | `name`, `hospital_type`, `address`, `city`, `state`, `postal_code`, `contact_email`, `contact_phone`; optional `registration_number`, `registration_type`, `established_year`, `description`, `website` | `201` `{success, message, hospital_id, application}` |
-| `GET /hospitals/my-application/` | Authenticated applicant; only their active-membership applications | None | Paginated applicant application summaries, including status and rejection reason |
-| `GET /hospitals/<hospital_id>/profile/` | Active member of that hospital | None | Hospital profile |
-| `PATCH /hospitals/<hospital_id>/profile/` | Active member; only pending or approved hospital may be changed | Profile fields: `name`, `hospital_type`, `registration_number`, `registration_type`, `established_year`, `description`, `website`, `address`, `city`, `state`, `postal_code`, `contact_email`, `contact_phone`, coordinates, bed count, emergency/24-hour availability, and opening/closing times | Updated hospital profile |
+| `POST /hospitals/registration/` | Public; creates representative account when anonymous, then pending hospital, active membership, private document, and initial status event transactionally | Multipart: `full_name`, `email`, `password` (anonymous only); `authorized_representative=true`, hospital contact/address fields, required `registration_number`, `registration_type`, and `registration_document`; optional `phone`, `established_year`, `description`, `website` | `201` `{success, message, hospital_id, application}`; no password or token |
+| `GET /hospitals/my-application/` | Authenticated applicant; only their active-membership applications | None | Paginated applicant application summaries, including status, status history, and rejection reason |
+| `POST /hospitals/<hospital_id>/application-response/` | Authenticated active applicant for their own hospital; only while additional information is requested | Multipart `response` and/or `registration_document` | Updated applicant application with `resubmitted` status |
+| `GET /hospitals/<hospital_id>/profile/` | Active member of an approved hospital | None | Hospital profile |
+| `PATCH /hospitals/<hospital_id>/profile/` | Active member of an approved hospital | Profile fields: `name`, `hospital_type`, `registration_number`, `registration_type`, `established_year`, `description`, `website`, `address`, `city`, `state`, `postal_code`, `contact_email`, `contact_phone`, coordinates, bed count, emergency/24-hour availability, and opening/closing times | Updated hospital profile |
 | `GET /hospitals/` | Public | Optional `search`, `city`, `type`, pagination | Paginated approved hospital summaries |
 | `GET /hospitals/<hospital_id>/` | Public | None | Approved hospital public profile |
-| `GET /platform/hospitals/applications/` | Platform Admin | Optional `status` (`pending`, `approved`, `rejected`, `suspended`), `search`, `ordering=created_at|-created_at`, pagination | Paginated full review records, applicant email and status history; defaults to pending-first review order |
+| `GET /platform/hospitals/applications/` | Platform Admin | Optional `status` (`pending`, `under_review`, `needs_information`, `resubmitted`, `approved`, `rejected`, `suspended`), `search`, `ordering=created_at|-created_at`, pagination | Paginated review records, applicant email, private-document metadata, and status history; defaults to pending-first review order |
 | `GET /platform/hospitals/applications/<hospital_id>/` | Platform Admin | None | Full hospital review record and status history |
-| `POST /platform/hospitals/applications/<hospital_id>/approve/` | Platform Admin; pending only | Empty JSON object | `200` `{success, hospital}` |
-| `POST /platform/hospitals/applications/<hospital_id>/reject/` | Platform Admin; pending only | Required nonblank `reason` | `200` `{success, hospital}` |
+| `GET /platform/hospitals/applications/<hospital_id>/documents/<document_id>/` | Platform Admin only | None | Private attachment download; access is audited and response is non-cacheable |
+| `POST /platform/hospitals/applications/<hospital_id>/begin-review/` | Platform Admin; pending or resubmitted | Empty JSON object | `200` `{success, hospital}` with `under_review` status |
+| `POST /platform/hospitals/applications/<hospital_id>/request-information/` | Platform Admin; pending, under review, or resubmitted | Required nonblank `reason` describing the requested information | `200` `{success, hospital}` with `needs_information` status |
+| `POST /platform/hospitals/applications/<hospital_id>/approve/` | Platform Admin; pending, under review, or resubmitted | Empty JSON object | `200` `{success, hospital}` |
+| `POST /platform/hospitals/applications/<hospital_id>/reject/` | Platform Admin; pending, under review, or resubmitted | Required nonblank `reason` | `200` `{success, hospital}` |
 | `POST /platform/hospitals/<hospital_id>/suspend/` | Platform Admin; approved only | Required nonblank `reason` | `200` `{success, hospital}` |
 | `POST /platform/hospitals/<hospital_id>/reinstate/` | Platform Admin; suspended only | Optional `reason` | `200` `{success, hospital}` |
 
 Platform status transitions are audited and transactionally locked. A user with an active Hospital Admin membership cannot review that same hospital, even if they also hold the Platform Admin role. Only approved hospitals appear in public listings.
 
-Hospital registration example:
+Hospital registration example (multipart; include a real local document path):
 
-```json
-{
-  "name": "Northstar Medical Centre",
-  "hospital_type": "Multispeciality",
-  "address": "10 Lake Road",
-  "city": "Pune",
-  "state": "Maharashtra",
-  "postal_code": "411001",
-  "contact_email": "contact@example.test",
-  "contact_phone": "+91 98765 43210"
-}
+```powershell
+curl.exe -X POST http://127.0.0.1:8000/api/v1/hospitals/registration/ `
+  -F "full_name=Authorized Representative" `
+  -F "email=representative@example.test" `
+  -F "password=Use-a-unique-strong-password" `
+  -F "authorized_representative=true" `
+  -F "name=Northstar Medical Centre" `
+  -F "hospital_type=Multispeciality" `
+  -F "registration_number=HN-2026-001" `
+  -F "registration_type=State Health Authority" `
+  -F "address=10 Lake Road" `
+  -F "city=Pune" `
+  -F "state=Maharashtra" `
+  -F "postal_code=411001" `
+  -F "contact_email=contact@example.test" `
+  -F "contact_phone=+91 98765 43210" `
+  -F "registration_document=@C:\path\to\registration.pdf"
 ```
+
+Registration documents are content-validated PDF/PNG/JPEG files up to 10 MB and stored outside public media/static paths. Configure `PRIVATE_VERIFICATION_STORAGE_ROOT` as an absolute private directory with service-account-only access. No email verification or email notification provider is configured; application status and additional-information responses are available after sign-in.
 
 ## Hospital departments, facilities, services, and diagnostics
 
@@ -131,8 +143,11 @@ Invalid categories, hospital IDs, decimal bounds, ordering, or `min_price > max_
 | Method and URL | Purpose / access | Request fields | Success response |
 |---|---|---|---|
 | `GET /doctors/me/` | Doctor role; own profile | None | Private doctor profile |
-| `PATCH /doctors/me/` | Doctor role; own profile | `display_name`, `qualifications`, `specialization`, `experience_years`, `registration_number`, `biography`, `languages`, `consultation_fee`, `currency` | Updated private doctor profile; verification/reviewer fields are read-only |
-| `GET /doctors/me/status/` | Doctor role; own verification status | None | Status, review time/reason, timestamps |
+| `PATCH /doctors/me/` | Doctor role; own profile | `experience_years`, `biography`, `languages`, `consultation_fee`, `currency` | Updated private doctor profile; credential fields and verification/reviewer fields are read-only |
+| `GET /doctors/me/status/` | Doctor role; own verification status | None | Current credential status, requested information, documents metadata, review history; no document URLs |
+| `POST /doctors/me/verification/` | Doctor role; own profile; not submitted, information requested, or currently verified | `professional_category`, `display_name`, `qualifications`, `registration_number`, `issuing_council`; optional `specialization`, `registration_date` | Submitted as `pending` or `resubmitted`; changing verified credentials temporarily removes verified visibility until review |
+| `GET /doctors/me/verification/documents/` | Doctor role; own metadata only | None | Supporting document metadata; file bytes are never returned |
+| `POST /doctors/me/verification/documents/` | Doctor role; own profile; before submission, when information is requested, or while updating verified credentials | Multipart `document_type`, `file`; PDF/PNG/JPEG, validated content, max 10 MB per file and 10 files | `201` document metadata without a URL |
 | `GET /doctors/affiliations/` | Doctor role; own affiliations only | None | Paginated affiliations |
 | `POST /doctors/affiliations/` | Doctor role; target hospital must be approved | `hospital` ID, optional `department` ID and `designation` | `201` affiliation request, initially pending |
 | `GET /doctors/affiliations/<affiliation_id>/` | Doctor role; own affiliation only | None | Affiliation details |
@@ -142,14 +157,16 @@ Invalid categories, hospital IDs, decimal bounds, ordering, or `min_price > max_
 | `POST /hospitals/<hospital_id>/doctor-requests/<request_id>/approve/` | Same hospital manager; pending only; cannot self-review | Empty JSON object | Updated request |
 | `POST /hospitals/<hospital_id>/doctor-requests/<request_id>/reject/` | Same hospital manager; pending only; cannot self-review | Required nonblank `reason` | Updated request with rejection reason |
 | `GET /hospitals/<hospital_id>/doctors/` | Same hospital manager scope | Pagination | Verified doctors with active approved affiliation to this hospital |
-| `GET /platform/doctors/registrations/` | Platform Admin | Optional verification `status`, pagination | Paginated private doctor review records |
+| `GET /platform/doctors/registrations/` | Platform Admin | Optional verification `status`, pagination | Paginated submitted review records; `not_submitted` profiles are excluded unless explicitly requested |
 | `GET /platform/doctors/registrations/<doctor_id>/` | Platform Admin | None | Private doctor review record and verification history |
-| `POST /platform/doctors/registrations/<doctor_id>/approve/` | Platform Admin; pending profile only | Empty JSON object | Updated doctor profile |
-| `POST /platform/doctors/registrations/<doctor_id>/reject/` | Platform Admin; pending profile only | Required nonblank `reason` | Updated doctor profile with rejection reason |
+| `GET /platform/doctors/registrations/<doctor_id>/documents/<document_id>/` | Platform Admin only | None | Private attachment download; access is audited and response is non-cacheable |
+| `POST /platform/doctors/registrations/<doctor_id>/approve/` | Platform Admin; pending or resubmitted profile with required credentials | Empty JSON object | Updated doctor profile and audit event |
+| `POST /platform/doctors/registrations/<doctor_id>/reject/` | Platform Admin; pending or resubmitted profile | Required nonblank `reason` | Updated doctor profile with rejection reason |
+| `POST /platform/doctors/registrations/<doctor_id>/request-information/` | Platform Admin; pending or resubmitted profile | Required nonblank `reason` describing the needed information | Updated profile; doctor may submit updated credentials |
 | `GET /public/doctors/` | Public | `name`, `specialization`, `hospital` (ID or name), `department` (ID or name), `city`, `min_fee`, `max_fee`, `min_experience`, `max_experience`, `ordering=name|-name|fee|-fee|experience|-experience`, pagination | Paginated public-safe doctor profiles and approved public affiliations |
 | `GET /public/doctors/<doctor_id>/` | Public; visible doctors only | None | Public-safe doctor profile; hidden/unverified doctors return `404` |
 
-Doctor registration, profile, and verification fields are validated. Public doctor serialization excludes account email/phone, registration number, verification/reviewer metadata, password, and JWTs. Hospital review records intentionally expose doctor email, phone, and registration number only to authorized reviewers. Pending and rejected affiliations are not publicly listed.
+Doctor registration creates an account only; it does not assert professional verification. Categories include modern medicine, dentistry, Ayurveda, yoga/naturopathy, Unani, Siddha, homeopathy, nursing, pharmacy, physiotherapy, and other healthcare professions. No registry API is claimed or invoked. Supporting documents are stored outside public media/static roots, have no public URL, are content-validated, and can be streamed only by Platform Admin reviewers. Public doctor serialization exposes a verified flag/category only for otherwise publicly visible, approved doctors and excludes account email/phone, registration number, issuing council, documents, review notes, password, and JWTs. Hospital review records intentionally expose doctor contact/registration information only to authorized hospital administrators; they do not expose verification documents. Credential verification remains separate from hospital affiliation approval.
 
 ## Health endpoint
 
@@ -165,7 +182,7 @@ The public hospital directory and detail pages use the live Django APIs. `/searc
 
 The public list supports `search` and `q` name/location searches, exact `city`, exact `type`, repeated `department` filters, and repeated `facility` filters. Filters and public child collections exclude inactive and unavailable records. Public detail and child endpoints return `404` for pending, rejected, suspended, or nonexistent hospitals.
 
-Patient login, patient registration, authenticated hospital application submission, session restoration, and logout are connected to the endpoints above. Hospital/admin and public discovery modules listed below otherwise continue to use demo modules or localStorage-backed data; they are not API-integrated in this milestone.
+Patient login, patient registration, public hospital application submission and status tracking, session restoration, and logout are connected to the endpoints above. Hospital/admin and public discovery modules listed below otherwise continue to use demo modules or localStorage-backed data; they are not API-integrated in this milestone.
 
 | Existing frontend page/workflow | API mapping and request/response | Authentication |
 |---|---|---|
@@ -188,8 +205,8 @@ Patient login, patient registration, authenticated hospital application submissi
 | `/hospital/fees` | Placeholder only. Doctor-level optional fee is doctor-managed; hospital-specific service prices use `HospitalService`. There is no separate fee API | No UI route implemented |
 | Platform Admin hospital directory/approvals | GET `/platform/hospitals/applications/?status=...`; detail and approve/reject/suspend/reinstate endpoints. The route is named `applications` but lists all statuses | Platform Admin |
 | Platform Admin dashboard | Hospital counts, latest registrations, recent status history, and pending queue are loaded from the hospital application list API; no summary endpoint exists | Platform Admin |
-| Platform Admin doctor verification | Backend routes exist under `/platform/doctors/registrations/`, but current frontend has no doctor-verification page | Platform Admin |
-| Doctor portal | Profile, status, and affiliation endpoints exist, but current frontend router has no doctor portal | Doctor role |
+| Platform Admin doctor verification | `/platform/professional-verifications` uses the private review queue and authenticated document download endpoints | Platform Admin |
+| Doctor portal | Includes professional verification application/status, profile, and separate affiliation workflows | Doctor role |
 
 Remaining frontend demo sources include `mockDepartments`; hospital-admin modules use separate `hospital*Demo` modules/localStorage; Platform Admin uses `platformHospitalsDemo`. They contain fictional records and unrelated demo identifiers. Public hospital/doctor/service/diagnostic discovery uses live APIs and does not fall back to those stores. Do not bulk-import or mix demo stores with live API results. Use the authenticated user's returned membership IDs to select the hospital; never trust a hospital ID supplied by localStorage as authorization.
 

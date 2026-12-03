@@ -8,3 +8,11 @@ __pycache__/
 venv/
 staticfiles/
 media/
+private_verification_documents/
+# Database backups - never commit
+*.sql
+*.sql.gz
+
+# Temporary debugging and test logs
+professional_*.log
+professional_*.txt

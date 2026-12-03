@@ -1,5 +1,6 @@
-from django.db import IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, transaction
 from django.db.models import Case, IntegerField, Prefetch, Q, Value, When
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, permissions, serializers, status
@@ -7,11 +8,20 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import User
 from common.permissions import CanManageHospitalProfile, IsPlatformAdmin
+from common.private_documents import VERIFICATION_DOCUMENT_CONTENT_TYPES
 from .exceptions import ConflictError
-from .models import Hospital, HospitalAdminMembership, HospitalStatusEvent
+from .models import (
+    Hospital,
+    HospitalAdminMembership,
+    HospitalApplicationDocument,
+    HospitalApplicationDocumentAccessEvent,
+    HospitalStatusEvent,
+)
 from .serializers import (
     ApplicantHospitalApplicationSerializer,
+    HospitalApplicationResponseSerializer,
     HospitalDecisionSerializer,
     HospitalProfileSerializer,
     HospitalRegistrationSerializer,
@@ -21,16 +31,45 @@ from .serializers import (
 
 
 class HospitalRegistrationView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.AllowAny]
 
     def post(self, request):
-        serializer = HospitalRegistrationSerializer(data=request.data)
+        serializer = HospitalRegistrationSerializer(
+            data=request.data,
+            context={"request": request},
+        )
         serializer.is_valid(raise_exception=True)
+        values = dict(serializer.validated_data)
+        credentials = {
+            field: values.pop(field, None)
+            for field in ("full_name", "email", "password", "phone")
+        }
+        values.pop("authorized_representative")
+        registration_document = values.pop("registration_document")
+        hospital_values = {
+            field: value
+            for field, value in values.items()
+            if field in HospitalRegistrationSerializer.Meta.fields
+            and field not in {"id", "full_name", "email", "password", "phone"}
+        }
+        hospital = None
+        document = None
         try:
             with transaction.atomic():
-                hospital = serializer.save(status=Hospital.Status.PENDING)
+                applicant = request.user
+                if not applicant.is_authenticated:
+                    applicant = User.objects.create_user(
+                        email=credentials["email"],
+                        password=credentials["password"],
+                        full_name=credentials["full_name"],
+                        phone=credentials.get("phone") or "",
+                    )
+                hospital = Hospital.objects.create(
+                    **hospital_values,
+                    status=Hospital.Status.PENDING,
+                )
                 HospitalAdminMembership.objects.create(
-                    user=request.user,
+                    user=applicant,
                     hospital=hospital,
                     status=HospitalAdminMembership.Status.ACTIVE,
                 )
@@ -38,13 +77,27 @@ class HospitalRegistrationView(APIView):
                     hospital=hospital,
                     previous_status="",
                     new_status=Hospital.Status.PENDING,
-                    reason="Application submitted.",
-                    actor=request.user,
+                    reason="Application submitted by an authorized representative.",
+                    actor=applicant,
                 )
+                suffix = registration_document.name.rsplit(".", 1)[-1].lower()
+                document = HospitalApplicationDocument(
+                    hospital=hospital,
+                    original_filename=registration_document.name,
+                    content_type=VERIFICATION_DOCUMENT_CONTENT_TYPES[f".{suffix}"],
+                )
+                document.file.save(registration_document.name, registration_document, save=False)
+                document.save()
         except IntegrityError as exc:
+            if document is not None and document.file:
+                document.file.delete(save=False)
             raise ConflictError(
-                "A hospital application with the supplied registration details already exists."
+                "An account or hospital application with the supplied details already exists."
             ) from exc
+        except DatabaseError:
+            if document is not None and document.file:
+                document.file.delete(save=False)
+            raise
 
         return Response(
             {
@@ -66,6 +119,65 @@ class MyHospitalApplicationsView(generics.ListAPIView):
             admin_memberships__user=self.request.user,
             admin_memberships__status=HospitalAdminMembership.Status.ACTIVE,
         ).distinct().order_by("-created_at", "-id")
+
+
+class HospitalApplicationResponseView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, hospital_id):
+        try:
+            with transaction.atomic():
+                hospital = get_object_or_404(
+                    Hospital.objects.select_for_update(),
+                    pk=hospital_id,
+                    admin_memberships__user=request.user,
+                    admin_memberships__status=HospitalAdminMembership.Status.ACTIVE,
+                )
+                if hospital.status != Hospital.Status.NEEDS_INFORMATION:
+                    raise ConflictError(
+                        "A response can only be submitted when additional information is requested."
+                    )
+                serializer = HospitalApplicationResponseSerializer(
+                    data=request.data,
+                    context={"hospital": hospital},
+                )
+                serializer.is_valid(raise_exception=True)
+                uploaded_file = serializer.validated_data.get("registration_document")
+                document = None
+                if uploaded_file:
+                    suffix = uploaded_file.name.rsplit(".", 1)[-1].lower()
+                    document = HospitalApplicationDocument(
+                        hospital=hospital,
+                        original_filename=uploaded_file.name,
+                        content_type=VERIFICATION_DOCUMENT_CONTENT_TYPES[f".{suffix}"],
+                    )
+                    document.file.save(uploaded_file.name, uploaded_file, save=False)
+                    document.save()
+
+                previous_status = hospital.status
+                hospital.status = Hospital.Status.RESUBMITTED
+                hospital.save(update_fields=["status", "updated_at"])
+                response_text = serializer.validated_data.get("response", "").strip()
+                reason = "Applicant resubmitted requested information."
+                if response_text:
+                    reason = f"{reason} Applicant response: {response_text}"
+                HospitalStatusEvent.objects.create(
+                    hospital=hospital,
+                    previous_status=previous_status,
+                    new_status=hospital.status,
+                    reason=reason,
+                    actor=request.user,
+                )
+        except IntegrityError as exc:
+            if "document" in locals() and document is not None and document.file:
+                document.file.delete(save=False)
+            raise ConflictError("The hospital application could not be updated.") from exc
+        except DatabaseError:
+            if "document" in locals() and document is not None and document.file:
+                document.file.delete(save=False)
+            raise
+
+        return Response(ApplicantHospitalApplicationSerializer(hospital).data)
 
 
 class HospitalProfileView(APIView):
@@ -161,6 +273,17 @@ class PlatformApplicationsView(generics.ListAPIView):
         queryset = Hospital.objects.all().prefetch_related(
             "status_events",
             Prefetch(
+                "application_documents",
+                queryset=HospitalApplicationDocument.objects.only(
+                    "id",
+                    "hospital_id",
+                    "original_filename",
+                    "content_type",
+                    "created_at",
+                ),
+                to_attr="prefetched_application_documents",
+            ),
+            Prefetch(
                 "admin_memberships",
                 queryset=HospitalAdminMembership.objects.filter(
                     status=HospitalAdminMembership.Status.ACTIVE,
@@ -211,6 +334,17 @@ class PlatformHospitalDetailView(generics.RetrieveAPIView):
     queryset = Hospital.objects.all().prefetch_related(
         "status_events",
         Prefetch(
+            "application_documents",
+            queryset=HospitalApplicationDocument.objects.only(
+                "id",
+                "hospital_id",
+                "original_filename",
+                "content_type",
+                "created_at",
+            ),
+            to_attr="prefetched_application_documents",
+        ),
+        Prefetch(
             "admin_memberships",
             queryset=HospitalAdminMembership.objects.filter(
                 status=HospitalAdminMembership.Status.ACTIVE,
@@ -253,7 +387,12 @@ class HospitalStatusTransitionView(APIView):
                 hospital.status = self.target_status
                 update_fields = ["status", "updated_at"]
                 now = timezone.now()
-                if self.target_status in (Hospital.Status.APPROVED, Hospital.Status.REJECTED):
+                if self.target_status in (
+                    Hospital.Status.UNDER_REVIEW,
+                    Hospital.Status.NEEDS_INFORMATION,
+                    Hospital.Status.APPROVED,
+                    Hospital.Status.REJECTED,
+                ):
                     hospital.reviewed_at = now
                     hospital.reviewed_by = request.user
                     update_fields.extend(["reviewed_at", "reviewed_by"])
@@ -291,12 +430,35 @@ class HospitalStatusTransitionView(APIView):
 
 class ApproveHospitalView(HospitalStatusTransitionView):
     target_status = Hospital.Status.APPROVED
-    allowed_from = (Hospital.Status.PENDING,)
+    allowed_from = (
+        Hospital.Status.PENDING,
+        Hospital.Status.UNDER_REVIEW,
+        Hospital.Status.RESUBMITTED,
+    )
 
 
 class RejectHospitalView(HospitalStatusTransitionView):
     target_status = Hospital.Status.REJECTED
-    allowed_from = (Hospital.Status.PENDING,)
+    allowed_from = (
+        Hospital.Status.PENDING,
+        Hospital.Status.UNDER_REVIEW,
+        Hospital.Status.RESUBMITTED,
+    )
+    require_reason = True
+
+
+class BeginHospitalReviewView(HospitalStatusTransitionView):
+    target_status = Hospital.Status.UNDER_REVIEW
+    allowed_from = (Hospital.Status.PENDING, Hospital.Status.RESUBMITTED)
+
+
+class RequestHospitalInformationView(HospitalStatusTransitionView):
+    target_status = Hospital.Status.NEEDS_INFORMATION
+    allowed_from = (
+        Hospital.Status.PENDING,
+        Hospital.Status.UNDER_REVIEW,
+        Hospital.Status.RESUBMITTED,
+    )
     require_reason = True
 
 
@@ -309,3 +471,29 @@ class SuspendHospitalView(HospitalStatusTransitionView):
 class ReinstateHospitalView(HospitalStatusTransitionView):
     target_status = Hospital.Status.APPROVED
     allowed_from = (Hospital.Status.SUSPENDED,)
+
+
+class PlatformHospitalDocumentView(APIView):
+    permission_classes = [IsPlatformAdmin]
+
+    def get(self, request, hospital_id, document_id):
+        document = get_object_or_404(
+            HospitalApplicationDocument.objects.select_related("hospital"),
+            pk=document_id,
+            hospital_id=hospital_id,
+        )
+        document_file = document.file.open("rb")
+        HospitalApplicationDocumentAccessEvent.objects.create(
+            document=document,
+            actor=request.user,
+        )
+        extension = document.file.name.rsplit(".", 1)[-1].lower()
+        response = FileResponse(
+            document_file,
+            content_type=document.content_type,
+            as_attachment=True,
+            filename=f"hospital-registration-{hospital_id}-{document.pk}.{extension}",
+        )
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
+        return response

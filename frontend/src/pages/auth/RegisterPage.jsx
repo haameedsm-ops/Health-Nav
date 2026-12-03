@@ -154,7 +154,9 @@ export default function RegisterPage() {
 
       <div className="auth-page__links">
         <p>Already have an account? <Link to="/login">Sign in</Link></p>
+        <p>Registering as a doctor? <Link to="/register/doctor">Create a doctor account</Link></p>
         <p>Registering a hospital? <Link to="/register/hospital">Apply as a hospital</Link></p>
+        <p><Link to="/register">Registration options</Link></p>
       </div>
     </div>
   );
