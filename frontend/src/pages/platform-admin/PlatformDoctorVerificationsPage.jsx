@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Check, Download, Eye, ShieldCheck, Stethoscope, X } from 'lucide-react';
+import { Check, Download, Eye, Mail, ShieldCheck, Stethoscope, X } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
 import PageHeader from '../../components/ui/PageHeader';
+import { HealthNavInlineLoader } from '../../components/common/HealthNavLoading';
 import {
   ManagementDialog,
   ManagementNotice,
@@ -14,6 +15,7 @@ import {
   downloadPlatformDoctorVerificationDocument,
   getPlatformDoctorVerification,
   listPlatformDoctorVerifications,
+  resendPlatformDoctorActivation,
   reviewPlatformDoctorVerification,
 } from '../../services/platformDoctorService';
 import './platform-doctor-verification.css';
@@ -185,6 +187,7 @@ export default function PlatformDoctorVerificationsPage() {
   const [decision, setDecision] = useState(null);
   const [decisionError, setDecisionError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [resending, setResending] = useState(false);
   const [downloading, setDownloading] = useState(null);
   const [message, setMessage] = useState('');
 
@@ -249,12 +252,28 @@ export default function PlatformDoctorVerificationsPage() {
       const updated = await reviewPlatformDoctorVerification(detail.doctor.id, decision, reason);
       setDetail({ doctor: updated, loading: false, error: '' });
       setDecision(null);
-      setMessage(`${updated.display_name} verification status updated.`);
+      setMessage(updated.activation_email_sent === false
+        ? `${updated.display_name} was approved, but the activation email could not be delivered. Resend it after the cooldown.`
+        : `${updated.display_name} verification status updated.`);
       setRetry((value) => value + 1);
     } catch (error) {
       setDecisionError(getApiErrorMessage(error, 'Unable to update the verification decision.'));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function resendActivation() {
+    if (!detail.doctor) return;
+    setResending(true);
+    setDecisionError('');
+    try {
+      const result = await resendPlatformDoctorActivation(detail.doctor.id);
+      setMessage(result.message);
+    } catch (error) {
+      setDecisionError(getApiErrorMessage(error, 'Unable to resend the activation email.'));
+    } finally {
+      setResending(false);
     }
   }
 
@@ -279,7 +298,7 @@ export default function PlatformDoctorVerificationsPage() {
             </select>
           </label>
         </div>
-        {isLoading ? <p role="status">Loading professional applications…</p> : response.error ? null : applications.length ? (
+        {isLoading ? <HealthNavInlineLoader label="Loading professional applications…" /> : response.error ? null : applications.length ? (
           <div className="platform-doctor-verification__table-wrap">
             <table className="platform-doctor-verification__table">
               <thead><tr><th>Professional</th><th>Category</th><th>Registration</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead>
@@ -318,7 +337,7 @@ export default function PlatformDoctorVerificationsPage() {
           description={decision ? 'This review decision will be recorded in the verification history.' : 'Credential information and private supporting documents are restricted to Platform Admin reviewers.'}
           onClose={() => { if (!saving && downloading === null) { setSelection(null); setDecision(null); setDetail({ doctor: null, loading: false, error: '' }); } }}
         >
-          {detail.loading ? <p role="status">Loading application details…</p> : detail.error ? (
+          {detail.loading ? <HealthNavInlineLoader label="Loading application details…" /> : detail.error ? (
             <div className="platform-doctor-verification__error">
               <ManagementNotice variant="error">{detail.error}</ManagementNotice>
               <Button variant="secondary" onClick={() => { setDetail({ doctor: null, loading: true, error: '' }); setSelection((current) => ({ ...current })); }}>Retry</Button>
@@ -341,6 +360,13 @@ export default function PlatformDoctorVerificationsPage() {
                   <Button variant="secondary" onClick={() => { setDecisionError(''); setDecision('request_information'); }}>Request information</Button>
                   <Button variant="secondary" className="platform-doctor-verification__reject" onClick={() => { setDecisionError(''); setDecision('reject'); }}><X size={15} aria-hidden="true" />Reject</Button>
                   <Button onClick={() => { setDecisionError(''); setDecision('approve'); }}><Check size={15} aria-hidden="true" />Approve</Button>
+                </div>
+              )}
+              {detail.doctor.verification_status === 'approved' && detail.doctor.activation_required && (
+                <div className="platform-doctor-verification__actions">
+                  <Button variant="secondary" isLoading={resending} disabled={resending} onClick={resendActivation}>
+                    <Mail size={15} aria-hidden="true" />Resend activation email
+                  </Button>
                 </div>
               )}
             </>

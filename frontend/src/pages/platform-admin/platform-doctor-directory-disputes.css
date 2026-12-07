@@ -1,0 +1,67 @@
+.platform-admin-page {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-4);
+}
+
+.platform-admin-page > * {
+  min-width: 0;
+}
+
+.platform-admin-page__section-heading,
+.platform-admin-page__review-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.platform-admin-page__section-heading {
+  margin-bottom: var(--space-4);
+}
+
+.platform-admin-page__section-heading h2,
+.platform-admin-page__review-header h3 {
+  color: var(--text-primary);
+  font-size: var(--text-base);
+  font-weight: var(--font-semibold);
+}
+
+.platform-admin-page__section-heading p,
+.platform-admin-page__review-header p {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.platform-admin-page__review-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.platform-admin-page__review-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+.platform-admin-page__review-card > p {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.platform-admin-page__review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+@media (max-width: 640px) {
+  .platform-admin-page__section-heading,
+  .platform-admin-page__review-header {
+    align-items: flex-start;
+  }
+}

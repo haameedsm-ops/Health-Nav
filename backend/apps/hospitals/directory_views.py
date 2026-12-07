@@ -1,7 +1,9 @@
+import hashlib
 from decimal import Decimal, InvalidOperation
 
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
+from django.utils.text import slugify
 from rest_framework import generics, permissions, serializers, status
 from rest_framework.response import Response
 
@@ -14,11 +16,94 @@ from .directory_serializers import (
     DiagnosticTestSerializer,
     FacilitySerializer,
     HospitalServiceSerializer,
+    PublicDepartmentDiscoverySerializer,
     PublicDepartmentSerializer,
+    PublicFacilitySerializer,
+    PublicHospitalFilterOptionsSerializer,
     PublicDiagnosticTestSerializer,
     PublicHospitalServiceSerializer,
     ServiceComparisonSerializer,
 )
+from .public_options import canonical_public_options
+
+
+def normalize_department_name(value):
+    return " ".join(value.split())
+
+
+class PublicDepartmentDiscoveryView(generics.ListAPIView):
+    permission_classes = [permissions.AllowAny]
+    serializer_class = PublicDepartmentDiscoverySerializer
+
+    def get_queryset(self):
+        rows = Department.objects.filter(
+            is_active=True,
+            hospital__status=Hospital.Status.APPROVED,
+        ).values_list("name", "hospital_id")
+        grouped = {}
+        for raw_name, hospital_id in rows:
+            name = normalize_department_name(raw_name)
+            if not name:
+                continue
+            key = name.casefold()
+            entry = grouped.setdefault(key, {"names": {}, "hospitals": set()})
+            entry["names"][name] = entry["names"].get(name, 0) + 1
+            entry["hospitals"].add(hospital_id)
+
+        departments = []
+        for key, entry in grouped.items():
+            canonical_name = min(
+                entry["names"],
+                key=lambda name: (
+                    -entry["names"][name],
+                    name.casefold(),
+                    name.isupper(),
+                    name != name.title(),
+                    name,
+                ),
+            )
+            departments.append(
+                {
+                    "name": canonical_name,
+                    "slug": slugify(canonical_name) or f"department-{hashlib.sha256(key.encode()).hexdigest()[:8]}",
+                    "hospital_count": len(entry["hospitals"]),
+                }
+            )
+
+        slug_groups = {}
+        for department in departments:
+            slug_groups.setdefault(department["slug"], []).append(department)
+        for slug, matching in slug_groups.items():
+            if len(matching) > 1:
+                for department in matching:
+                    key = department["name"].casefold()
+                    suffix = hashlib.sha256(key.encode()).hexdigest()[:8]
+                    department["slug"] = f"{slug}-{suffix}"
+
+        return sorted(departments, key=lambda item: (item["name"].casefold(), item["name"]))
+
+
+class PublicHospitalFilterOptionsView(generics.GenericAPIView):
+    permission_classes = [permissions.AllowAny]
+    serializer_class = PublicHospitalFilterOptionsSerializer
+
+    def get(self, request, *args, **kwargs):
+        eligible_hospitals = Hospital.objects.filter(status=Hospital.Status.APPROVED)
+        options = {
+            "types": canonical_public_options(
+                eligible_hospitals.values_list("hospital_type", flat=True)
+            ),
+            "facilities": canonical_public_options(
+                Facility.objects.filter(
+                    hospital__status=Hospital.Status.APPROVED,
+                    is_active=True,
+                    availability=Facility.Availability.AVAILABLE,
+                ).values_list("name", flat=True)
+            ),
+        }
+        serializer = self.get_serializer(data=options)
+        serializer.is_valid(raise_exception=True)
+        return Response(serializer.validated_data)
 
 
 class HospitalResourceListCreateView(generics.ListCreateAPIView):
@@ -183,7 +268,7 @@ class PublicDepartmentDetailView(PublicHospitalResourceDetailView):
 
 class PublicFacilityListView(PublicHospitalResourceListView):
     resource_model = Facility
-    serializer_class = FacilitySerializer
+    serializer_class = PublicFacilitySerializer
 
     def get_queryset(self):
         return super().get_queryset().filter(
@@ -193,7 +278,7 @@ class PublicFacilityListView(PublicHospitalResourceListView):
 
 class PublicFacilityDetailView(PublicHospitalResourceDetailView):
     resource_model = Facility
-    serializer_class = FacilitySerializer
+    serializer_class = PublicFacilitySerializer
     lookup_url_kwarg = "facility_id"
 
     def get_queryset(self):

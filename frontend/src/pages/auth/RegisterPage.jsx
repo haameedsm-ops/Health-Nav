@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HeartPulse, Mail, Phone, User } from 'lucide-react';
 import Button from '../../components/ui/Button';
@@ -24,6 +24,7 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLock = useRef(false);
 
   const updateField = (field) => (event) => {
     const value = field === 'terms' ? event.target.checked : event.target.value;
@@ -34,6 +35,7 @@ export default function RegisterPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitLock.current) return;
     const nextErrors = {};
     if (!form.fullName.trim()) nextErrors.fullName = 'Enter your full name.';
     if (!form.email.trim()) nextErrors.email = 'Enter your email address.';
@@ -49,6 +51,7 @@ export default function RegisterPage() {
     setMessage('');
     if (Object.keys(nextErrors).length) return;
 
+    submitLock.current = true;
     setIsSubmitting(true);
     try {
       await registerPatient({
@@ -65,6 +68,7 @@ export default function RegisterPage() {
       setErrors(getApiFieldErrors(error, { full_name: 'fullName' }));
       setMessage(getApiErrorMessage(error, 'We could not create your account. Please try again.'));
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   };

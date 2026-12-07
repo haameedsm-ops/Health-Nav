@@ -5,6 +5,7 @@ import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import Input from '../../components/ui/Input';
 import PageHeader from '../../components/ui/PageHeader';
+import { HealthNavPageLoader } from '../../components/common/HealthNavLoading';
 import useHospitalAdmin from '../../context/useHospitalAdmin';
 import { getApiErrorMessage, getApiFieldErrors } from '../../services/apiErrors';
 import { getHospitalProfile, updateHospitalProfile } from '../../services/hospitalAdminService';
@@ -221,7 +222,7 @@ export default function HospitalProfilePage() {
   }
 
   if (loading) {
-    return <p role="status">Loading hospital profile…</p>;
+    return <HealthNavPageLoader label="Loading hospital profile" rows={3} />;
   }
 
   if (!draft) {
@@ -264,6 +265,7 @@ export default function HospitalProfilePage() {
           onChange={updateField}
           error={errorText}
           required={requiredFields.has(name)}
+          readOnly={options.readOnly}
           min={name === 'established_year' ? 1800 : name === 'total_beds' ? 1 : undefined}
           max={name === 'established_year' ? new Date().getFullYear() : undefined}
           step={name === 'latitude' || name === 'longitude' ? 'any' : undefined}
@@ -284,13 +286,13 @@ export default function HospitalProfilePage() {
       {message && <div className="hospital-profile__notice hospital-profile__notice--success" role="status"><ShieldCheck size={18} aria-hidden="true" /><p>{message}</p></div>}
       <form className="hospital-profile__form" onSubmit={submit} noValidate>
         <div className="hospital-profile__grid">
-          <Card title="Basic information" subtitle="Persisted hospital details." className="hospital-profile__section">
+          <Card title="Basic information" subtitle="Registration identifiers are verified and cannot be changed here." className="hospital-profile__section">
             <div className="hospital-profile__fields">
               {renderField('name', 'Hospital name', 'text')}
               {renderField('hospital_type', 'Hospital type', 'text')}
               {renderField('established_year', 'Established year', 'number')}
-              {renderField('registration_number', 'Registration number', 'text')}
-              {renderField('registration_type', 'Registration type', 'text')}
+              {renderField('registration_number', 'Registration number', 'text', { readOnly: true })}
+              {renderField('registration_type', 'Registration type', 'text', { readOnly: true })}
               {renderField('description', 'About the hospital', 'textarea', { wide: true })}
             </div>
           </Card>

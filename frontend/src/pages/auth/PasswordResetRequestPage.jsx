@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HeartPulse, Mail } from 'lucide-react';
 import AuthFormMessage from '../../components/auth/AuthFormMessage';
@@ -14,9 +14,11 @@ export default function PasswordResetRequestPage() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLock = useRef(false);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitLock.current) return;
     setMessage('');
     if (!email.trim()) {
       setError('Enter your email address.');
@@ -28,6 +30,7 @@ export default function PasswordResetRequestPage() {
     }
 
     setError('');
+  submitLock.current = true;
     setIsSubmitting(true);
     try {
       const { data } = await api.post('/auth/password-reset/request/', {
@@ -40,6 +43,7 @@ export default function PasswordResetRequestPage() {
     } catch (requestError) {
       setError(getApiErrorMessage(requestError));
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   };

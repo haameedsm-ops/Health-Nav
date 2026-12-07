@@ -1,4 +1,5 @@
 import api from './api';
+import { InvalidApiResponseError, readPaginatedResponse } from './apiResponse';
 
 function getResults(data) {
   if (Array.isArray(data)) return data;
@@ -15,17 +16,25 @@ function normalizeDoctor(doctor) {
 
 export async function listDoctors(params = {}, options = {}) {
   const { data } = await api.get('/public/doctors/', { params, ...options });
-  const results = getResults(data);
-
-  return {
-    count: data?.count ?? results.length,
-    next: data?.next || null,
-    previous: data?.previous || null,
-    results: results.map(normalizeDoctor),
-  };
+  const response = readPaginatedResponse(data, 'doctor list');
+  if (response.results.some((doctor) => !Number.isInteger(doctor.id) || typeof doctor.display_name !== 'string')) {
+    throw new InvalidApiResponseError('doctor list');
+  }
+  return { ...response, results: response.results.map(normalizeDoctor) };
 }
 
 export async function getDoctor(id, options = {}) {
   const { data } = await api.get(`/public/doctors/${id}/`, options);
   return normalizeDoctor(data);
+}
+
+export async function listHospitalDoctorListings(params = {}, options = {}) {
+  const { data } = await api.get('/public/doctors/hospital-listings/', { params, ...options });
+  const results = getResults(data);
+  return {
+    count: data?.count ?? results.length,
+    next: data?.next || null,
+    previous: data?.previous || null,
+    results,
+  };
 }

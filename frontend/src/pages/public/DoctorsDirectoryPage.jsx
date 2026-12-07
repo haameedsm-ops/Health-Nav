@@ -3,6 +3,7 @@ import { Search, Stethoscope } from 'lucide-react';
 import AuthFormMessage from '../../components/auth/AuthFormMessage';
 import EmptyState from '../../components/ui/EmptyState';
 import Input from '../../components/ui/Input';
+import { HealthNavInlineLoader, HealthNavSkeleton } from '../../components/common/HealthNavLoading';
 import DoctorCard from '../../components/public/DoctorCard';
 import { getApiErrorMessage } from '../../services/apiErrors';
 import { listDoctors } from '../../services/doctorService';
@@ -143,7 +144,7 @@ export default function DoctorsDirectoryPage() {
       <div className="directory-results-count" aria-live="polite">
         <Stethoscope size={17} aria-hidden="true" />
         {isLoading ? (
-          <span role="status">Loading doctors…</span>
+          <HealthNavInlineLoader label="Loading doctors…" />
         ) : (
           <><strong>{count}</strong> {count === 1 ? 'doctor' : 'doctors'} found</>
         )}
@@ -160,7 +161,9 @@ export default function DoctorsDirectoryPage() {
             Try again
           </button>
         </div>
-      ) : isLoading ? null : doctors.length ? (
+      ) : isLoading ? (
+        <HealthNavSkeleton rows={3} />
+      ) : doctors.length ? (
         <section className="doctor-directory-grid" aria-label="Doctor results">
           {doctors.map((doctor) => <DoctorCard key={doctor.id} doctor={doctor} />)}
         </section>

@@ -152,9 +152,19 @@
   font-size: var(--text-xs);
 }
 
+.doctor-card__affiliations li {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .doctor-card__affiliations a {
+  min-width: 0;
   color: var(--color-primary);
   font-weight: var(--font-medium);
+  overflow-wrap: anywhere;
 }
 
 .doctor-card__affiliations a:hover {
@@ -298,15 +308,28 @@
 
 .doctor-profile-affiliations > li {
   display: grid;
+  min-width: 0;
   gap: var(--space-1);
 }
 
 .doctor-profile-affiliations a {
   display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   color: var(--color-primary);
   font-weight: var(--font-medium);
+}
+
+.doctor-profile-affiliations a span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.doctor-affiliation-status {
+  max-width: 100%;
+  white-space: normal;
 }
 
 .doctor-profile-affiliations a:hover {

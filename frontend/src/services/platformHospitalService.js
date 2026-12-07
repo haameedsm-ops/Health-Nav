@@ -39,7 +39,17 @@ export async function changePlatformHospitalStatus(id, action, reason = '') {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event(PLATFORM_HOSPITALS_CHANGED_EVENT));
   }
+  if (data.activation_email_sent === false) {
+    return { ...data.hospital, activation_email_sent: false };
+  }
   return data.hospital;
+}
+
+export async function resendPlatformHospitalActivation(hospitalId, adminId) {
+  const { data } = await api.post(
+    `/platform/hospitals/applications/${hospitalId}/administrators/${adminId}/activation/resend/`,
+  );
+  return data;
 }
 
 export async function downloadPlatformHospitalDocument(hospitalId, documentId, options = {}) {

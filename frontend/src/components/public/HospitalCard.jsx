@@ -1,8 +1,13 @@
 import { Building2, MapPin } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Badge from '../ui/Badge';
+import useAuth from '../../auth/useAuth';
+import { isPatientItemSaved, toggleSavedPatientItem } from '../../utils/patientDiscoveryStorage';
 
 export default function HospitalCard({ hospital }) {
+  const { user } = useAuth();
+  const [saved, setSaved] = useState(isPatientItemSaved(user, 'hospital', hospital.id));
   return (
     <article className="hospital-result-card">
       <div className="hospital-result-card__image" role="img" aria-label={`${hospital.name} hospital image placeholder`}>
@@ -41,6 +46,15 @@ export default function HospitalCard({ hospital }) {
             </ul>
           </div>
         </div>
+        {user?.roles?.includes('patient') && (
+          <button
+            type="button"
+            className="ui-btn ui-btn--secondary ui-btn--sm"
+            onClick={() => setSaved(toggleSavedPatientItem(user, 'hospital', hospital))}
+          >
+            {saved ? 'Saved' : 'Save hospital'}
+          </button>
+        )}
         <Link
           className="ui-btn ui-btn--primary ui-btn--sm hospital-result-card__details"
           to={`/hospitals/${hospital.id}`}

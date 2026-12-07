@@ -5,6 +5,7 @@ import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import Input from '../../components/ui/Input';
 import PageHeader from '../../components/ui/PageHeader';
+import { HealthNavPageLoader } from '../../components/common/HealthNavLoading';
 import { ManagementNotice } from '../../components/hospital-admin/ManagementPrimitives';
 import { getApiErrorMessage, getApiFieldErrors } from '../../services/apiErrors';
 import {
@@ -92,7 +93,7 @@ export default function DoctorVerificationPage() {
     return () => controller.abort();
   }, [loadStatus, retry]);
 
-  const canEdit = ['not_submitted', 'needs_information', 'approved'].includes(status?.verification_status);
+  const canEdit = ['not_submitted', 'needs_information', 'rejected', 'approved'].includes(status?.verification_status);
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -172,7 +173,7 @@ export default function DoctorVerificationPage() {
         title="Professional Verification"
         description="Submit your professional credentials for review by an authorized HealthNav Platform Admin."
       />
-      {loading ? <p role="status">Loading your verification application…</p> : error && !status ? (
+      {loading ? <HealthNavPageLoader label="Loading your verification application" rows={2} /> : error && !status ? (
         <div className="doctor-portal-page__error">
           <ManagementNotice variant="error">{error}</ManagementNotice>
           <Button variant="secondary" onClick={retryStatus}>Try again</Button>
@@ -200,7 +201,10 @@ export default function DoctorVerificationPage() {
               <ManagementNotice>Your application is awaiting review. HealthNav has not performed an automatic registry check.</ManagementNotice>
             )}
             {status.verification_status === 'resubmitted' && (
-              <ManagementNotice>Your updated application is awaiting another review.</ManagementNotice>
+              <ManagementNotice>
+                Your updated application is awaiting another review.
+                {status.public_profile_visible && ' Your public profile remains visible, but the verified badge is suspended until review is complete.'}
+              </ManagementNotice>
             )}
             {status.verification_status === 'approved' && (
               <ManagementNotice variant="success">Your credentials have been approved by a Platform Admin.</ManagementNotice>
@@ -209,7 +213,7 @@ export default function DoctorVerificationPage() {
               <ManagementNotice>Submitting updated credential details will temporarily remove the verified status until a Platform Admin reviews the changes.</ManagementNotice>
             )}
             {status.verification_status === 'rejected' && (
-              <ManagementNotice variant="error">This application was rejected. Contact HealthNav support if you believe this decision needs follow-up.</ManagementNotice>
+              <ManagementNotice variant="error">This application was rejected. Correct the details or documents below and resubmit for review.</ManagementNotice>
             )}
           </Card>
 
@@ -245,7 +249,7 @@ export default function DoctorVerificationPage() {
                 <div className="doctor-portal-page__form-footer">
                   <Button type="submit" isLoading={saving}>
                     <FileCheck2 size={16} aria-hidden="true" />
-                    {status.verification_status === 'needs_information'
+                    {status.verification_status === 'needs_information' || status.verification_status === 'rejected'
                       ? 'Resubmit for review'
                       : status.verification_status === 'approved'
                         ? 'Submit updated credentials for review'

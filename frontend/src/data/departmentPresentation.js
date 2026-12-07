@@ -1,4 +1,4 @@
-export const mockDepartments = [
+const departmentPresentation = [
   {
     slug: 'cardiology',
     name: 'Cardiology',
@@ -42,3 +42,18 @@ export const mockDepartments = [
     icon: 'baby',
   },
 ];
+
+function normalizeDepartmentName(value) {
+  return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+}
+
+export function getDepartmentPresentation(name) {
+  const key = normalizeDepartmentName(name);
+  return departmentPresentation.find(
+    (department) => normalizeDepartmentName(department.name) === key,
+  ) || {
+    description: `Explore hospitals offering ${name}.`,
+    specialties: [],
+    icon: 'stethoscope',
+  };
+}

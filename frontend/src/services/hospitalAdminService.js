@@ -1,5 +1,6 @@
 import api from './api';
 import { getApiResults } from './hospitalService';
+import { fetchAllPages } from './paginatedResults';
 
 const resourcePaths = {
   departments: 'departments',
@@ -16,6 +17,12 @@ function getResourcePath(hospitalId, resource) {
 
 export async function getHospitalProfile(hospitalId, options = {}) {
   const { data } = await api.get(`/hospitals/${hospitalId}/profile/`, options);
+  return data;
+}
+
+export async function listHospitalActivity(hospitalId, options = {}) {
+  const { data } = await api.get(`/hospitals/${hospitalId}/activity/`, options);
+  if (!Array.isArray(data)) throw new Error('Hospital activity response was invalid.');
   return data;
 }
 
@@ -70,11 +77,11 @@ export async function deactivateHospitalResource(hospitalId, resource, id, optio
 
 export async function listHospitalDoctors(hospitalId, params = {}, options = {}) {
   const { data } = await api.get(`/hospitals/${hospitalId}/doctors/`, { params, ...options });
-  const results = getApiResults(data);
+  const response = readPaginatedResponse(data, 'hospital doctors');
   return {
-    count: data?.count ?? results.length,
-    next: data?.next || null,
-    results,
+    count: response.count,
+    next: response.next,
+    results: response.results,
   };
 }
 
@@ -95,4 +102,64 @@ export async function listAllHospitalDoctors(hospitalId, options = {}) {
     page += 1;
   }
   return { count, results };
+}
+
+export async function listHospitalDoctorListings(hospitalId, params = {}, options = {}) {
+  const { data } = await api.get(`/hospitals/${hospitalId}/doctor-listings/`, { params, ...options });
+  const results = getApiResults(data);
+  return {
+    count: data?.count ?? results.length,
+    next: data?.next || null,
+    results,
+  };
+}
+
+export async function listAllHospitalDoctorListings(hospitalId, options = {}) {
+  return fetchAllPages(
+    (page, pageSize) => listHospitalDoctorListings(hospitalId, { page, page_size: pageSize }, options),
+  );
+}
+
+export async function createHospitalDoctorListing(hospitalId, payload, options = {}) {
+  const { data } = await api.post(`/hospitals/${hospitalId}/doctor-listings/`, payload, options);
+  return data;
+}
+
+export async function updateHospitalDoctorListing(hospitalId, listingId, payload, options = {}) {
+  const { data } = await api.patch(
+    `/hospitals/${hospitalId}/doctor-listings/${listingId}/`,
+    payload,
+    options,
+  );
+  return data;
+}
+
+export async function listHospitalDoctorListingClaims(hospitalId, params = {}, options = {}) {
+  const { data } = await api.get(
+    `/hospitals/${hospitalId}/doctor-listing-claims/`,
+    { params, ...options },
+  );
+  const results = getApiResults(data);
+  return {
+    count: data?.count ?? results.length,
+    next: data?.next || null,
+    results,
+  };
+}
+
+export async function listAllHospitalDoctorListingClaims(hospitalId, options = {}) {
+  return fetchAllPages(
+    (page, pageSize) => listHospitalDoctorListingClaims(hospitalId, { page, page_size: pageSize }, options),
+  );
+}
+
+export async function decideHospitalDoctorListingClaim(hospitalId, claimId, decision, reason = '') {
+  if (!['approve', 'reject'].includes(decision)) {
+    throw new Error('Unsupported doctor listing claim decision.');
+  }
+  const { data } = await api.post(
+    `/hospitals/${hospitalId}/doctor-listing-claims/${claimId}/${decision}/`,
+    reason ? { reason } : {},
+  );
+  return data;
 }

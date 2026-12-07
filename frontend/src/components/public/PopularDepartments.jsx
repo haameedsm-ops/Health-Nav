@@ -13,15 +13,19 @@ import {
 } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
+import AuthFormMessage from '../../components/auth/AuthFormMessage';
+import { HealthNavInlineLoader } from '../../components/common/HealthNavLoading';
+import usePublicDepartments from '../../hooks/usePublicDepartments';
+import { getDepartmentPresentation } from '../../data/departmentPresentation';
 
-const departments = [
-  { name: 'Cardiology', slug: 'cardiology', icon: HeartPulse },
-  { name: 'Orthopedics', slug: 'orthopedics', icon: Bone },
-  { name: 'Neurology', slug: 'neurology', icon: Brain },
-  { name: 'Pediatrics', slug: 'pediatrics', icon: Baby },
-  { name: 'Dermatology', slug: 'dermatology', icon: ShieldCheck },
-  { name: 'General Medicine', slug: 'general-medicine', icon: Stethoscope },
-];
+const departmentIcons = {
+  heart: HeartPulse,
+  sparkles: ShieldCheck,
+  stethoscope: Stethoscope,
+  brain: Brain,
+  bone: Bone,
+  baby: Baby,
+};
 
 const exploreLinks = [
   { to: '/search', label: 'Hospitals', description: 'Find care near you', icon: Building2 },
@@ -31,9 +35,10 @@ const exploreLinks = [
 
 export default function PopularDepartments() {
   const navigate = useNavigate();
+  const { departments, isLoading, error, retry } = usePublicDepartments();
 
-  const handleExplore = (slug) => {
-    const param = encodeURIComponent(slug);
+  const handleExplore = (departmentName) => {
+    const param = encodeURIComponent(departmentName);
     navigate(`/search?department=${param}`);
   };
 
@@ -59,11 +64,23 @@ export default function PopularDepartments() {
         ))}
       </div>
       <h3 className="popular-depts__subheading">Browse popular departments</h3>
-      <div className="popular-depts__grid">
-        {departments.map((dept) => {
-          const Icon = dept.icon;
+      {isLoading && <HealthNavInlineLoader label="Loading departments" />}
+      {error && (
+        <div className="popular-depts__department-error">
+          <AuthFormMessage>{error}</AuthFormMessage>
+          <Button variant="secondary" size="sm" onClick={retry}>Retry departments</Button>
+        </div>
+      )}
+      {!isLoading && !error && departments.length === 0 && (
+        <p>No departments are currently available at approved hospitals.</p>
+      )}
+      {!isLoading && !error && departments.length > 0 && (
+        <div className="popular-depts__grid">
+        {departments.slice(0, 6).map((dept) => {
+          const presentation = getDepartmentPresentation(dept.name);
+          const Icon = departmentIcons[presentation.icon] || Stethoscope;
           return (
-            <Card key={dept.name} className="popular-depts__card">
+            <Card key={dept.slug} className="popular-depts__card">
               <Icon size={32} color="var(--color-primary)" aria-hidden="true" />
               <span className="popular-depts__name">
                 {dept.name}
@@ -71,14 +88,15 @@ export default function PopularDepartments() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => handleExplore(dept.slug)}
+                onClick={() => handleExplore(dept.name)}
               >
                 Explore
               </Button>
             </Card>
           );
         })}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

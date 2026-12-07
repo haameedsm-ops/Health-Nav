@@ -14,9 +14,11 @@ import hashlib
 import secrets
 from datetime import timedelta
 
-from .models import PasswordResetToken, User
+from .activation import activation_is_eligible
+from .models import AccountActivationToken, PasswordResetToken, User
 from .roles import grant_role
 from .serializers import (
+    AccountActivationConfirmSerializer,
     LoginSerializer,
     PatientRegistrationSerializer,
     PasswordResetConfirmSerializer,
@@ -126,7 +128,11 @@ class RefreshView(APIView):
             )
         try:
             refresh = RefreshToken(refresh_value)
-            user = User.objects.get(id=refresh["user_id"], is_active=True)
+            user = User.objects.get(
+                id=refresh["user_id"],
+                is_active=True,
+                activation_required=False,
+            )
             refresh.blacklist()
             new_refresh = RefreshToken.for_user(user)
         except (TokenError, User.DoesNotExist, KeyError, TypeError):
@@ -137,6 +143,107 @@ class RefreshView(APIView):
         response = Response({"success": True, "access": str(new_refresh.access_token)})
         set_refresh_cookie(response, new_refresh)
         return response
+
+
+class AccountActivationConfirmView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        serializer = AccountActivationConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        token_hash = hashlib.sha256(serializer.validated_data["token"].encode("utf-8")).hexdigest()
+        now = timezone.now()
+        from apps.doctors.models import DoctorProfile
+        from apps.hospitals.models import Hospital, HospitalAdminMembership
+
+        try:
+            with transaction.atomic():
+                candidate = AccountActivationToken.objects.only(
+                    "id",
+                    "user_id",
+                    "purpose",
+                    "hospital_id",
+                    "hospital_membership_id",
+                ).get(token_hash=token_hash)
+                if candidate.purpose == AccountActivationToken.Purpose.HOSPITAL:
+                    if candidate.hospital_id is None or candidate.hospital_membership_id is None:
+                        raise serializers.ValidationError({
+                            "token": "This activation link is invalid for this account."
+                        })
+                    Hospital.objects.select_for_update().get(pk=candidate.hospital_id)
+                    HospitalAdminMembership.objects.select_for_update().get(
+                        pk=candidate.hospital_membership_id,
+                        user_id=candidate.user_id,
+                        hospital_id=candidate.hospital_id,
+                    )
+                elif candidate.purpose == AccountActivationToken.Purpose.DOCTOR:
+                    DoctorProfile.objects.select_for_update().get(user_id=candidate.user_id)
+                user = User.objects.select_for_update().get(pk=candidate.user_id)
+                activation = (
+                    AccountActivationToken.objects.select_for_update()
+                    .get(pk=candidate.pk, token_hash=token_hash)
+                )
+                if (
+                    activation.used_at is not None
+                    or activation.revoked_at is not None
+                    or activation.expires_at <= now
+                ):
+                    raise serializers.ValidationError({
+                        "token": "This activation link is invalid, expired, used or revoked."
+                    })
+
+                if not activation_is_eligible(
+                    user,
+                    activation.purpose,
+                    activation.hospital_id,
+                    activation.hospital_membership_id,
+                ):
+                    raise serializers.ValidationError({
+                        "token": "This activation link is invalid for this account."
+                    })
+
+                consumed = AccountActivationToken.objects.filter(
+                    pk=activation.pk,
+                    user=user,
+                    purpose=activation.purpose,
+                    hospital_id=activation.hospital_id,
+                    hospital_membership_id=activation.hospital_membership_id,
+                    used_at__isnull=True,
+                    revoked_at__isnull=True,
+                    expires_at__gt=now,
+                ).update(used_at=now)
+                if consumed != 1:
+                    raise serializers.ValidationError({
+                        "token": "This activation link is invalid, expired, used or revoked."
+                    })
+
+                user.set_password(serializer.validated_data["new_password"])
+                user.is_active = True
+                user.activation_required = False
+                user.email_verified_at = now
+                user.save(update_fields=["password", "is_active", "activation_required", "email_verified_at", "updated_at"])
+                AccountActivationToken.objects.filter(
+                    user=user,
+                    purpose=activation.purpose,
+                    used_at__isnull=True,
+                    revoked_at__isnull=True,
+                ).update(revoked_at=now)
+        except (
+            AccountActivationToken.DoesNotExist,
+            DoctorProfile.DoesNotExist,
+            Hospital.DoesNotExist,
+            HospitalAdminMembership.DoesNotExist,
+            User.DoesNotExist,
+        ):
+            raise serializers.ValidationError({
+                "token": "This activation link is invalid, expired, used or revoked."
+            })
+
+        return Response({
+            "success": True,
+            "message": "Your account is activated. You can now sign in.",
+            "account_type": activation.purpose,
+        })
 
 
 class PasswordResetRequestThrottle(SimpleRateThrottle):

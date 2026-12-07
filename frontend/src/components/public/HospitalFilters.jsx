@@ -1,27 +1,45 @@
 import { Filter, X } from 'lucide-react';
 import Button from '../ui/Button';
-import {
-  hospitalDepartments,
-  hospitalFacilities,
-  hospitalTypes,
-} from '../../data/mockHospitals';
 
 function FilterGroup({ title, name, options, selected, onToggle }) {
+  const normalizeValue = (option) => (
+    name === 'facility' ? option.toLowerCase().replaceAll(' ', '-') : option
+  );
+  const comparisonValue = (value) => (
+    name === 'type'
+      ? value.trim().replace(/\s+/g, ' ').replaceAll('-', ' ').toLowerCase()
+      : value.toLowerCase()
+  );
+  const availableValues = new Set(options.map((option) => comparisonValue(normalizeValue(option))));
+  const filterOptions = [
+    ...options.map((label) => ({ label, value: normalizeValue(label) })),
+    ...selected
+      .filter((value) => !availableValues.has(comparisonValue(value)))
+      .map((value) => ({
+        label: name === 'type'
+          ? value
+          : value.replaceAll('-', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
+        value,
+      })),
+  ];
+
   return (
     <fieldset className="hospital-filter-group">
       <legend>{title}</legend>
-      {options.map((option) => {
-        const value = option.toLowerCase().replaceAll(' ', '-');
+      {filterOptions.map(({ label, value }) => {
+        const selectedValue = selected.find(
+          (item) => comparisonValue(item) === comparisonValue(value),
+        ) || value;
         return (
           <label className="hospital-filter-option" key={value}>
             <input
               type="checkbox"
               name={name}
-              value={value}
-              checked={selected.includes(value)}
-              onChange={() => onToggle(name, value)}
+              value={selectedValue}
+              checked={selected.some((item) => comparisonValue(item) === comparisonValue(value))}
+              onChange={() => onToggle(name, selectedValue)}
             />
-            <span>{option}</span>
+            <span>{label}</span>
           </label>
         );
       })}
@@ -35,9 +53,12 @@ export default function HospitalFilters({
   onClear,
   onClose,
   mobileOpen,
-  departments = hospitalDepartments,
-  facilities = hospitalFacilities,
-  types = hospitalTypes,
+  departments = [],
+  facilities = [],
+  types = [],
+  optionsLoading = false,
+  optionsError = '',
+  onRetryOptions,
 }) {
   return (
     <aside
@@ -56,6 +77,15 @@ export default function HospitalFilters({
           <X size={20} />
         </button>
       </div>
+      {optionsLoading && <p role="status">Loading hospital filter options…</p>}
+      {optionsError && (
+        <div className="hospital-search-page__filter-error" role="alert">
+          <p>{optionsError}</p>
+          <Button type="button" variant="secondary" onClick={onRetryOptions}>
+            Retry filter options
+          </Button>
+        </div>
+      )}
       <FilterGroup
         title="Departments"
         name="department"

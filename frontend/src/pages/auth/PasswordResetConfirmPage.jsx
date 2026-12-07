@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { HeartPulse } from 'lucide-react';
 import AuthFormMessage from '../../components/auth/AuthFormMessage';
@@ -16,9 +16,11 @@ export default function PasswordResetConfirmPage() {
   const [message, setMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const submitLock = useRef(false);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitLock.current) return;
     const nextErrors = {};
     if (!newPassword) nextErrors.newPassword = 'Enter a new password.';
     if (!confirmPassword) nextErrors.confirmPassword = 'Confirm your new password.';
@@ -29,6 +31,7 @@ export default function PasswordResetConfirmPage() {
     setMessage('');
     if (Object.keys(nextErrors).length) return;
 
+    submitLock.current = true;
     setIsSubmitting(true);
     try {
       const { data } = await api.post('/auth/password-reset/confirm/', {
@@ -46,6 +49,7 @@ export default function PasswordResetConfirmPage() {
       }));
       setMessage(getApiErrorMessage(requestError));
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   };

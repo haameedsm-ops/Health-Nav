@@ -17,6 +17,7 @@ import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
 import Input from '../../components/ui/Input';
 import PageHeader from '../../components/ui/PageHeader';
+import { HealthNavPageLoader } from '../../components/common/HealthNavLoading';
 import {
   ManagementDialog,
   ManagementNotice,
@@ -109,13 +110,10 @@ function RequestDetails({ request }) {
         </div>
       </div>
       <dl>
-        <div><dt>Email</dt><dd>{request.email ? <a href={`mailto:${request.email}`}>{request.email}</a> : 'Not provided'}</dd></div>
-        <div><dt>Phone</dt><dd>{request.phone ? <a href={`tel:${request.phone.replace(/\s/g, '')}`}>{request.phone}</a> : 'Not provided'}</dd></div>
         <div><dt>Specialization</dt><dd>{request.specialization}</dd></div>
         <div><dt>Requested department</dt><dd>{request.department}</dd></div>
         <div><dt>Designation</dt><dd>{request.designation || 'Not specified'}</dd></div>
         <div className="management-details__wide"><dt>Qualifications</dt><dd>{request.qualification}</dd></div>
-        <div><dt>Medical registration number</dt><dd>{request.registration_number || 'Not provided'}</dd></div>
         <div><dt>Experience</dt><dd>{request.experience} {request.experience === 1 ? 'year' : 'years'}</dd></div>
         <div><dt>Submitted</dt><dd>{formatSubmittedDate(request.submittedAt)}</dd></div>
         {request.reviewed_at && <div><dt>Reviewed</dt><dd>{formatSubmittedDate(request.reviewed_at)}</dd></div>}
@@ -193,7 +191,7 @@ export default function HospitalDoctorRequestsPage() {
   const [nextPage, setNextPage] = useState(null);
   const [previousPage, setPreviousPage] = useState(null);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   const [message, setMessage] = useState('');
@@ -205,6 +203,8 @@ export default function HospitalDoctorRequestsPage() {
 
   const loadRequests = useCallback(async (signal) => {
     if (!selectedHospitalId) return;
+    setLoading(true);
+    setLoadError('');
     try {
       const [list, all, pending, approved, rejected] = await Promise.all([
         listHospitalDoctorRequests(
@@ -397,7 +397,7 @@ export default function HospitalDoctorRequestsPage() {
         </div>
 
         {loading && !requests.length ? (
-          <p role="status">Loading doctor affiliation requests…</p>
+          <HealthNavPageLoader label="Loading doctor affiliation requests" rows={3} />
         ) : loadError ? (
           <EmptyState icon={Search} title="Requests unavailable" description="Retry to load the hospital’s affiliation requests." />
         ) : matchingRequests.length ? (

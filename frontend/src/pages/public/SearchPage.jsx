@@ -7,24 +7,31 @@ import HospitalFilters from '../../components/public/HospitalFilters';
 import HospitalResults from '../../components/public/HospitalResults';
 import HospitalSearchForm from '../../components/public/HospitalSearchForm';
 import AuthFormMessage from '../../components/auth/AuthFormMessage';
+import { HealthNavInlineLoader } from '../../components/common/HealthNavLoading';
 import { getApiErrorMessage } from '../../services/apiErrors';
 import { listDoctors } from '../../services/doctorService';
 import { listHospitals } from '../../services/hospitalService';
+import usePublicDepartments from '../../hooks/usePublicDepartments';
+import usePublicHospitalFilterOptions from '../../hooks/usePublicHospitalFilterOptions';
 import './directory-pages.css';
 import './search.css';
 
 function DoctorSearchResults({ query }) {
-  const [results, setResults] = useState({ doctors: [], error: '', loading: true });
+  const [results, setResults] = useState({ key: '', doctors: [], error: '', loading: true });
+  const [retryCount, setRetryCount] = useState(0);
+  const requestKey = `${query}:${retryCount}`;
 
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
-    listDoctors({ name: query, page_size: 3 })
+    listDoctors({ name: query, page_size: 3 }, { signal: controller.signal })
       .then(({ results: doctors }) => {
-        if (active) setResults({ doctors, error: '', loading: false });
+        if (active) setResults({ key: requestKey, doctors, error: '', loading: false });
       })
       .catch((error) => {
-        if (active) {
+        if (active && !controller.signal.aborted) {
           setResults({
+            key: requestKey,
             doctors: [],
             error: getApiErrorMessage(error, 'Unable to search doctor profiles.'),
             loading: false,
@@ -34,20 +41,32 @@ function DoctorSearchResults({ query }) {
 
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [query]);
+  }, [query, retryCount, requestKey]);
+
+  const isLoading = results.key !== requestKey || results.loading;
+  const error = results.key === requestKey ? results.error : '';
+  const doctors = results.key === requestKey ? results.doctors : [];
 
   return (
     <section className="hospital-search-page__doctor-results" aria-label="Doctor results">
       <h2>Doctor matches</h2>
-      {results.loading && <p role="status">Searching doctor profiles…</p>}
-      {results.error && <AuthFormMessage>{results.error}</AuthFormMessage>}
-      {!results.loading && !results.error && results.doctors.length === 0 && (
+      {isLoading && <HealthNavInlineLoader label="Searching doctor profiles…" />}
+      {error && (
+        <>
+          <AuthFormMessage>{error}</AuthFormMessage>
+          <Button type="button" variant="secondary" onClick={() => setRetryCount((count) => count + 1)}>
+            Retry doctor search
+          </Button>
+        </>
+      )}
+      {!isLoading && !error && doctors.length === 0 && (
         <p>No doctors matched this search.</p>
       )}
-      {results.doctors.length > 0 && (
+      {!isLoading && !error && doctors.length > 0 && (
         <div className="hospital-search-page__doctor-grid">
-          {results.doctors.map((doctor) => <DoctorCard key={doctor.id} doctor={doctor} />)}
+          {doctors.map((doctor) => <DoctorCard key={doctor.id} doctor={doctor} />)}
         </div>
       )}
     </section>
@@ -57,67 +76,101 @@ function DoctorSearchResults({ query }) {
 export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [hospitals, setHospitals] = useState([]);
-  const [count, setCount] = useState(0);
-  const [hasNextPage, setHasNextPage] = useState(false);
-  const [hasPreviousPage, setHasPreviousPage] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [hospitalResponse, setHospitalResponse] = useState({
+    key: '',
+    hospitals: [],
+    count: 0,
+    hasNextPage: false,
+    hasPreviousPage: false,
+    isLoading: true,
+    error: '',
+  });
+  const [retryCount, setRetryCount] = useState(0);
+  const { departments, error: departmentError, retry: retryDepartments } = usePublicDepartments();
+  const {
+    types: typeOptions,
+    facilities: facilityOptions,
+    isLoading: filterOptionsLoading,
+    error: filterOptionsError,
+    retry: retryFilterOptions,
+  } = usePublicHospitalFilterOptions();
   const currentPage = Math.max(1, Number.parseInt(searchParams.get('page') || '1', 10) || 1);
+  const searchKey = searchParams.toString();
+  const requestKey = `${searchKey}:${retryCount}`;
 
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
-    setIsLoading(true);
-    setError('');
+    const activeParams = new URLSearchParams(searchKey);
 
     const params = {
-      q: searchParams.get('q') || undefined,
-      city: searchParams.get('city') || undefined,
+      q: activeParams.get('q') || undefined,
+      city: activeParams.get('city') || undefined,
       page: currentPage,
       page_size: 100,
+      ordering: activeParams.get('sort') === 'name-desc' ? '-name' : 'name',
     };
-    const departments = searchParams.getAll('department');
-    const facilities = searchParams.getAll('facility');
-    const types = searchParams.getAll('type');
+    const departments = activeParams.getAll('department');
+    const facilities = activeParams.getAll('facility');
+    const types = activeParams.getAll('type');
     if (departments.length) params.department = departments;
     if (facilities.length) params.facility = facilities;
-    if (types.length) params.type = types[0];
+    if (types.length) params.type = types;
 
-    listHospitals(params)
+    listHospitals(params, {
+      signal: controller.signal,
+      paramsSerializer: {
+        serialize: (values) => {
+          const query = new URLSearchParams();
+          Object.entries(values).forEach(([key, value]) => {
+            if (value === undefined || value === null) return;
+            (Array.isArray(value) ? value : [value]).forEach((item) => {
+              query.append(key, String(item));
+            });
+          });
+          return query.toString();
+        },
+      },
+    })
       .then((result) => {
         if (!active) return;
-        setHospitals(result.results);
-        setCount(result.count);
-        setHasNextPage(Boolean(result.next));
-        setHasPreviousPage(Boolean(result.previous));
+        setHospitalResponse({
+          key: requestKey,
+          hospitals: result.results,
+          count: result.count,
+          hasNextPage: Boolean(result.next),
+          hasPreviousPage: Boolean(result.previous),
+          isLoading: false,
+          error: '',
+        });
       })
       .catch((requestError) => {
-        if (!active) return;
-        setHospitals([]);
-        setCount(0);
-        setHasNextPage(false);
-        setHasPreviousPage(false);
-        setError(
-          requestError?.response?.data?.error?.message ||
-            'Unable to load hospitals. Please try again.',
-        );
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
+        if (!active || controller.signal.aborted) return;
+        setHospitalResponse({
+          key: requestKey,
+          hospitals: [],
+          count: 0,
+          hasNextPage: false,
+          hasPreviousPage: false,
+          isLoading: false,
+          error: getApiErrorMessage(requestError, 'Unable to load hospitals. Please try again.'),
+        });
       });
 
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [searchParams, currentPage]);
+  }, [searchKey, currentPage, retryCount, requestKey]);
 
-  const sortedHospitals = useMemo(() => {
-    const results = [...hospitals];
-    const sort = searchParams.get('sort') || 'recommended';
-    if (sort === 'name-asc') return results.sort((a, b) => a.name.localeCompare(b.name));
-    if (sort === 'name-desc') return results.sort((a, b) => b.name.localeCompare(a.name));
-    return results;
-  }, [hospitals, searchParams]);
+  const currentResponse = hospitalResponse.key === requestKey ? hospitalResponse : null;
+  const hospitals = currentResponse?.hospitals || [];
+  const count = currentResponse?.count || 0;
+  const hasNextPage = currentResponse?.hasNextPage || false;
+  const hasPreviousPage = currentResponse?.hasPreviousPage || false;
+  const isLoading = !currentResponse || currentResponse.isLoading;
+  const error = currentResponse?.error || '';
+  const sortedHospitals = hospitals;
 
   const updateFilter = (key, value) => {
     const nextParams = new URLSearchParams(searchParams);
@@ -159,25 +212,15 @@ export default function SearchPage() {
     searchParams.getAll('facility').length +
     searchParams.getAll('type').length;
 
-  const departmentOptions = useMemo(() => {
-    const names = new Set();
-    sortedHospitals.forEach((hospital) => {
-      (hospital.departments || []).forEach((item) => names.add(typeof item === 'string' ? item : item.name));
-    });
-    return [...names].filter(Boolean).sort();
-  }, [sortedHospitals]);
-  const facilityOptions = useMemo(() => {
-    const names = new Set();
-    sortedHospitals.forEach((hospital) => {
-      (hospital.facilities || []).forEach((item) => names.add(typeof item === 'string' ? item : item.name));
-    });
-    return [...names].filter(Boolean).sort();
-  }, [sortedHospitals]);
-  const typeOptions = useMemo(
-    () => [...new Set(sortedHospitals.map((hospital) => hospital.type).filter(Boolean))].sort(),
-    [sortedHospitals],
+  const departmentOptions = useMemo(() => departments.map((department) => department.name), [departments]);
+  const departmentNames = useMemo(
+    () => new Map(departments.map((department) => [department.name.toLowerCase(), department.name])),
+    [departments],
   );
-
+  const selectedDepartmentNames = searchParams.getAll('department');
+  const emptyDescription = selectedDepartmentNames.length
+    ? `No hospitals currently offer ${selectedDepartmentNames.map((name) => departmentNames.get(name.toLowerCase()) || name).join(', ')}. Please check again later.`
+    : 'Try another hospital name or city, or clear filters to see more hospitals.';
   return (
     <div className="hospital-search-page">
       <header className="hospital-search-page__header">
@@ -194,10 +237,12 @@ export default function SearchPage() {
       />
 
       <div className="hospital-search-page__toolbar">
-        <p aria-live="polite">
-          <strong>{count}</strong>{' '}
-          {count === 1 ? 'hospital' : 'hospitals'} found
-        </p>
+        {!isLoading && !error && (
+          <p aria-live="polite">
+            <strong>{count}</strong>{' '}
+            {count === 1 ? 'hospital' : 'hospitals'} found
+          </p>
+        )}
         <div className="hospital-search-page__controls">
           <Button
             variant="secondary"
@@ -235,6 +280,9 @@ export default function SearchPage() {
           departments={departmentOptions}
           facilities={facilityOptions}
           types={typeOptions}
+          optionsLoading={filterOptionsLoading}
+          optionsError={filterOptionsError}
+          onRetryOptions={retryFilterOptions}
         />
         {mobileFiltersOpen && (
           <button
@@ -245,8 +293,28 @@ export default function SearchPage() {
           />
         )}
         <section className="hospital-search-page__results" aria-label="Hospital results">
-          {error && <AuthFormMessage>{error}</AuthFormMessage>}
-          <HospitalResults hospitals={sortedHospitals} isLoading={isLoading} />
+          {departmentError && (
+            <div className="hospital-search-page__filter-error">
+              <AuthFormMessage>{departmentError}</AuthFormMessage>
+              <Button type="button" variant="secondary" onClick={retryDepartments}>
+                Retry department options
+              </Button>
+            </div>
+          )}
+          {error ? (
+            <div className="hospital-search-page__error">
+              <AuthFormMessage>{error}</AuthFormMessage>
+              <Button type="button" variant="secondary" onClick={() => setRetryCount((count) => count + 1)}>
+                Retry hospital search
+              </Button>
+            </div>
+          ) : (
+            <HospitalResults
+              hospitals={sortedHospitals}
+              isLoading={isLoading}
+              emptyDescription={emptyDescription}
+            />
+          )}
           {!isLoading && !error && (hasPreviousPage || hasNextPage) && (
             <nav className="hospital-search-pagination" aria-label="Hospital result pages">
               <Button

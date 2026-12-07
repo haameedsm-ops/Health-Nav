@@ -93,6 +93,17 @@ class PublicDepartmentSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class PublicDepartmentDiscoverySerializer(serializers.Serializer):
+    name = serializers.CharField()
+    slug = serializers.SlugField()
+    hospital_count = serializers.IntegerField(min_value=1)
+
+
+class PublicHospitalFilterOptionsSerializer(serializers.Serializer):
+    types = serializers.ListField(child=serializers.CharField())
+    facilities = serializers.ListField(child=serializers.CharField())
+
+
 class FacilitySerializer(StrictInputMixin, serializers.ModelSerializer):
     class Meta:
         model = Facility
@@ -132,6 +143,22 @@ class FacilitySerializer(StrictInputMixin, serializers.ModelSerializer):
         if charges is not None and charges < 0:
             raise serializers.ValidationError({"charges": "Charges cannot be negative."})
         return attrs
+
+
+class PublicFacilitySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Facility
+        fields = (
+            "id",
+            "name",
+            "category",
+            "description",
+            "availability",
+            "opening_time",
+            "closing_time",
+            "charges",
+        )
+        read_only_fields = fields
 
 
 class DepartmentBoundSerializer(StrictInputMixin, serializers.ModelSerializer):

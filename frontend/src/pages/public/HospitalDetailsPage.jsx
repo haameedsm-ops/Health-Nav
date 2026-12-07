@@ -16,7 +16,10 @@ import Badge from '../../components/ui/Badge';
 import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
 import AuthFormMessage from '../../components/auth/AuthFormMessage';
+import { HealthNavPageLoader } from '../../components/common/HealthNavLoading';
 import { getHospital, getHospitalCollections } from '../../services/hospitalService';
+import useAuth from '../../auth/useAuth';
+import { isPatientItemSaved, recordRecentHospital, toggleSavedPatientItem } from '../../utils/patientDiscoveryStorage';
 import './hospital-details.css';
 
 function DetailsSection({ title, eyebrow, children, className = '' }) {
@@ -67,16 +70,19 @@ function HospitalLocation({ hospital }) {
 
 export default function HospitalDetailsPage() {
   const { id } = useParams();
+  const { user } = useAuth();
   const [hospital, setHospital] = useState(null);
   const [collections, setCollections] = useState({
     departments: [],
     facilities: [],
     services: [],
     diagnostics: [],
+    affiliated_doctors: [],
   });
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -90,6 +96,8 @@ export default function HospitalDetailsPage() {
         if (!active) return;
         setHospital(hospitalData);
         setCollections(collectionData);
+        setSaved(isPatientItemSaved(user, 'hospital', hospitalData.id));
+        if (user?.roles?.includes('patient')) recordRecentHospital(user, hospitalData);
       })
       .catch((requestError) => {
         if (!active) return;
@@ -108,14 +116,10 @@ export default function HospitalDetailsPage() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, user]);
 
   if (isLoading) {
-    return (
-      <div className="hospital-details-page" role="status">
-        Loading hospital details…
-      </div>
-    );
+    return <div className="hospital-details-page"><HealthNavPageLoader label="Loading hospital details" rows={4} /></div>;
   }
 
   if (error) {
@@ -151,6 +155,13 @@ export default function HospitalDetailsPage() {
     : hospital.facilities;
   const services = collections.services;
   const diagnostics = collections.diagnostics;
+  const affiliatedDoctors = collections.affiliated_doctors.filter((doctor) => (
+    doctor.credential_verified
+    && doctor.affiliations?.some((affiliation) => (
+      Number(affiliation.hospital_id) === Number(hospital.id)
+      && affiliation.status === 'approved'
+    ))
+  ));
 
   return (
     <div className="hospital-details-page">
@@ -178,6 +189,15 @@ export default function HospitalDetailsPage() {
             <Badge variant="neutral">Approved listing</Badge>
           </div>
           <h1>{hospital.name}</h1>
+          {user?.roles?.includes('patient') && (
+            <button
+              type="button"
+              className="ui-btn ui-btn--secondary ui-btn--sm"
+              onClick={() => setSaved(toggleSavedPatientItem(user, 'hospital', hospital))}
+            >
+              {saved ? 'Saved' : 'Save hospital'}
+            </button>
+          )}
           <p className="hospital-profile-header__location">
             <MapPin size={17} aria-hidden="true" />
             {hospital.city}{hospital.state ? `, ${hospital.state}` : ''}
@@ -211,6 +231,47 @@ export default function HospitalDetailsPage() {
                 ))}
               </ul>
             ) : <p>No departments are listed yet.</p>}
+          </DetailsSection>
+
+          <DetailsSection eyebrow="Verified care team" title="Doctors">
+            {affiliatedDoctors.length ? (
+              <ul className="hospital-services-list">
+                {affiliatedDoctors.map((doctor) => {
+                  const affiliation = doctor.affiliations.find((item) => Number(item.hospital_id) === Number(hospital.id));
+                  const hospitalListing = doctor.hospital_listings?.find(
+                    (item) => Number(item.hospital_id) === Number(hospital.id),
+                  );
+                  return (
+                    <li key={doctor.id}>
+                      <div className="hospital-offering">
+                        <strong>
+                          <Link to={`/doctors/${doctor.id}`}>{doctor.display_name}</Link>
+                        </strong>
+                        <span>{doctor.specialization || 'Specialization not listed'}</span>
+                        {affiliation.designation && <span>{affiliation.designation}</span>}
+                        {affiliation.department_name && <span>{affiliation.department_name}</span>}
+                        <span>{doctor.qualifications || 'Qualifications not listed'}</span>
+                        {!!doctor.languages?.length && <span>Languages: {doctor.languages.join(', ')}</span>}
+                        <Badge variant="success">Professionally verified · Approved affiliation</Badge>
+                        {(hospitalListing?.consultation_fee ?? doctor.consultation_fee) != null && (
+                          <span className="hospital-offering__price">
+                            {hospitalListing?.consultation_fee != null ? 'Hospital-specific fee' : 'Consultation fee'}:{' '}
+                            {hospitalListing?.currency || doctor.currency} {hospitalListing?.consultation_fee ?? doctor.consultation_fee}
+                          </span>
+                        )}
+                        {hospitalListing?.schedule?.length > 0 && (
+                          <span>
+                            Published schedule: {hospitalListing.schedule.map((slot) => (
+                              `${slot.day} ${slot.start}–${slot.end}`
+                            )).join(' · ')}
+                          </span>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : <p>No doctors are listed at this hospital yet.</p>}
           </DetailsSection>
 
           <DetailsSection eyebrow="On-site support" title="Facilities">

@@ -5,6 +5,7 @@ import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import Input from '../../components/ui/Input';
 import PageHeader from '../../components/ui/PageHeader';
+import { HealthNavInlineLoader } from '../../components/common/HealthNavLoading';
 import { ManagementNotice } from '../../components/hospital-admin/ManagementPrimitives';
 import { getApiErrorMessage, getApiFieldErrors } from '../../services/apiErrors';
 import { getMyDoctorProfile, updateMyDoctorProfile } from '../../services/doctorPortalService';
@@ -115,7 +116,7 @@ export default function DoctorProfilePage() {
     <div className="doctor-portal-page">
       <PageHeader title="Professional Profile" description="Keep the professional information used for verification and public discovery up to date." />
       <Card className="doctor-portal-page__form-card">
-        {loading ? <p role="status">Loading your profile…</p> : error && !form ? (
+        {loading ? <HealthNavInlineLoader label="Loading your profile…" /> : error && !form ? (
           <div className="doctor-portal-page__error">
             <ManagementNotice variant="error">{error}</ManagementNotice>
             <Button variant="secondary" onClick={retryProfileLoad}>Try again</Button>

@@ -1,0 +1,255 @@
+.healthnav-startup {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: var(--space-6);
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(204, 251, 241, 0.68), transparent 38%),
+    var(--bg-page, #f8fafc);
+}
+
+.healthnav-startup__map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.healthnav-startup__map-route {
+  fill: none;
+  stroke: rgba(15, 118, 110, 0.11);
+  stroke-dasharray: 4 13;
+  stroke-width: 2;
+  animation: healthnav-map-flow 10s linear infinite;
+}
+
+.healthnav-startup__map-route--secondary {
+  stroke: rgba(30, 41, 59, 0.065);
+  stroke-dasharray: 2 17;
+  animation-direction: reverse;
+}
+
+.healthnav-startup__map-node {
+  fill: #ffffff;
+  stroke: rgba(15, 118, 110, 0.2);
+  stroke-width: 2;
+}
+
+.healthnav-startup__map-dot {
+  fill: #0f766e;
+  filter: drop-shadow(0 0 5px rgba(15, 118, 110, 0.4));
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: healthnav-map-dot-travel 4.8s ease-in-out infinite;
+}
+
+.healthnav-startup__map-dot--secondary {
+  animation-delay: -2.4s;
+  opacity: 0.72;
+}
+
+.healthnav-startup__content {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  width: min(100%, 420px);
+  text-align: center;
+  animation: healthnav-startup-enter 800ms ease-out both;
+}
+
+.healthnav-startup__brand {
+  position: relative;
+  width: min(100%, 360px);
+  aspect-ratio: 260 / 64;
+}
+
+.healthnav-startup__canonical-logo,
+.healthnav-startup__animated-logo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.healthnav-startup__canonical-logo {
+  opacity: 0;
+  animation: healthnav-canonical-mark 5.6s ease-in-out infinite;
+}
+
+.healthnav-startup__animated-logo {
+  overflow: visible;
+  opacity: 1;
+  animation: healthnav-vector-mark 5.6s ease-in-out infinite;
+}
+
+.healthnav-startup__glass {
+  transform-box: view-box;
+  transform-origin: 40px 37px;
+  animation: healthnav-glass-search 5.6s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+  filter: drop-shadow(0 0 0 rgba(15, 118, 110, 0));
+}
+
+.healthnav-startup__lens-scene {
+  opacity: 0;
+  animation: healthnav-lens-reveal 5.6s ease-in-out infinite;
+}
+
+.healthnav-startup__route {
+  stroke-dasharray: 2 3;
+  animation: healthnav-route-flow 1s linear infinite;
+}
+
+.healthnav-startup__marker {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: healthnav-marker-pulse 1.1s ease-in-out infinite;
+}
+
+.healthnav-startup__shine {
+  opacity: 0;
+  animation: healthnav-lens-scan 1.4s ease-in-out infinite;
+}
+
+.healthnav-startup__wordmark {
+  animation: healthnav-wordmark-hide 5.6s ease-in-out infinite;
+}
+
+.healthnav-startup__copy {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  min-height: 76px;
+  margin-top: var(--space-5);
+}
+
+.healthnav-startup__tagline {
+  margin: 0;
+  color: #1e293b;
+  font-size: clamp(1.25rem, 5vw, 1.6rem);
+  font-weight: 700;
+  line-height: 1.2;
+  opacity: 0;
+  animation: healthnav-tagline-reveal 5.6s ease-in-out infinite;
+}
+
+.healthnav-startup__supporting {
+  margin: 0;
+  color: #475569;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  opacity: 0;
+  animation: healthnav-supporting-reveal 5.6s ease-in-out infinite;
+}
+
+@keyframes healthnav-canonical-mark {
+  0%, 12%, 86%, 100% { opacity: 1; }
+  19%, 78% { opacity: 0; }
+}
+
+@keyframes healthnav-vector-mark {
+  0%, 12%, 86%, 100% { opacity: 0; }
+  19%, 78% { opacity: 1; }
+}
+
+@keyframes healthnav-glass-search {
+  0%, 20%, 76%, 100% { transform: translate(0, 0) scale(1); }
+  34%, 62% { transform: translate(82px, -5px) scale(2.15); filter: drop-shadow(0 0 5px rgba(15, 118, 110, 0.35)); }
+}
+
+@keyframes healthnav-lens-reveal {
+  0%, 23%, 73%, 100% { opacity: 0; }
+  34%, 62% { opacity: 1; }
+}
+
+@keyframes healthnav-wordmark-hide {
+  0%, 22%, 72%, 100% { opacity: 1; }
+  32%, 64% { opacity: 0.08; }
+}
+
+@keyframes healthnav-lens-scan {
+  0% { opacity: 0; transform: translate(-8px, -8px); }
+  35% { opacity: 0.9; }
+  75%, 100% { opacity: 0; transform: translate(9px, 9px); }
+}
+
+@keyframes healthnav-route-flow {
+  to { stroke-dashoffset: -10; }
+}
+
+@keyframes healthnav-marker-pulse {
+  0%, 100% { transform: scale(0.8); opacity: 0.8; }
+  50% { transform: scale(1.3); opacity: 1; }
+}
+
+@keyframes healthnav-tagline-reveal {
+  0%, 67%, 100% { opacity: 0; transform: translateY(7px); }
+  78%, 91% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes healthnav-supporting-reveal {
+  0%, 72%, 100% { opacity: 0; transform: translateY(5px); }
+  82%, 91% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes healthnav-map-flow {
+  to { stroke-dashoffset: -34; }
+}
+
+@keyframes healthnav-map-dot-travel {
+  0% { transform: translate(-30px, 590px); }
+  22% { transform: translate(390px, 650px); }
+  52% { transform: translate(825px, 560px); }
+  82% { transform: translate(1255px, 660px); }
+  100% { transform: translate(1440px, 630px); }
+}
+
+@keyframes healthnav-startup-enter {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 480px) {
+  .healthnav-startup { padding: var(--space-5); }
+  .healthnav-startup__glass { animation-name: healthnav-glass-search-mobile; }
+  @keyframes healthnav-glass-search-mobile {
+    0%, 20%, 76%, 100% { transform: translate(0, 0) scale(1); }
+    34%, 62% { transform: translate(65px, -5px) scale(1.9); filter: drop-shadow(0 0 5px rgba(15, 118, 110, 0.35)); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .healthnav-startup__map-route,
+  .healthnav-startup__map-dot,
+  .healthnav-startup__content,
+  .healthnav-startup__canonical-logo,
+  .healthnav-startup__animated-logo,
+  .healthnav-startup__glass,
+  .healthnav-startup__lens-scene,
+  .healthnav-startup__route,
+  .healthnav-startup__marker,
+  .healthnav-startup__shine,
+  .healthnav-startup__wordmark,
+  .healthnav-startup__tagline,
+  .healthnav-startup__supporting {
+    animation: none;
+    transform: none;
+  }
+
+  .healthnav-startup__map-dot { display: none; }
+
+  .healthnav-startup__canonical-logo,
+  .healthnav-startup__tagline,
+  .healthnav-startup__supporting {
+    opacity: 1;
+  }
+
+  .healthnav-startup__animated-logo { opacity: 0; }
+}

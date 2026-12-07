@@ -1,17 +1,17 @@
 import { SearchX } from 'lucide-react';
 import EmptyState from '../ui/EmptyState';
+import { HealthNavPageLoader } from '../common/HealthNavLoading';
 import HospitalCard from './HospitalCard';
 
 function LoadingState() {
-  return (
-    <div className="hospital-results__loading" role="status" aria-label="Loading hospitals">
-      <span className="ui-spinner ui-spinner--md" aria-hidden="true" />
-      <span>Loading hospitals…</span>
-    </div>
-  );
+  return <HealthNavPageLoader label="Loading hospitals" variant="lines" rows={4} />;
 }
 
-export default function HospitalResults({ hospitals, isLoading = false }) {
+export default function HospitalResults({
+  hospitals,
+  isLoading = false,
+  emptyDescription = 'Try another hospital name or city, or clear filters to see more hospitals.',
+}) {
   if (isLoading) return <LoadingState />;
 
   if (!hospitals.length) {
@@ -19,7 +19,7 @@ export default function HospitalResults({ hospitals, isLoading = false }) {
       <EmptyState
         icon={SearchX}
         title="No hospitals found"
-        description="Try another hospital name or city, or clear filters to see more hospitals."
+        description={emptyDescription}
       />
     );
   }

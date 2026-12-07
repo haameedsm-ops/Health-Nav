@@ -8,6 +8,7 @@ import {
   Eye,
   FileDown,
   MapPin,
+  Mail,
   Search,
   ShieldCheck,
   ShieldOff,
@@ -19,6 +20,7 @@ import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
 import Input from '../../components/ui/Input';
 import PageHeader from '../../components/ui/PageHeader';
+import { HealthNavInlineLoader } from '../../components/common/HealthNavLoading';
 import {
   ManagementDialog,
   ManagementNotice,
@@ -30,6 +32,7 @@ import {
   downloadPlatformHospitalDocument,
   getPlatformHospital,
   listPlatformHospitals,
+  resendPlatformHospitalActivation,
 } from '../../services/platformHospitalService';
 import './platform-hospitals.css';
 
@@ -334,6 +337,7 @@ export default function PlatformHospitalDirectoryLivePage({ approvalsOnly = fals
   const [dialog, setDialog] = useState(null);
   const [actionError, setActionError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [resendingActivation, setResendingActivation] = useState(false);
   const [message, setMessage] = useState('');
   const [documentState, setDocumentState] = useState({ id: null, downloadingId: null, error: '' });
 
@@ -426,14 +430,34 @@ export default function PlatformHospitalDirectoryLivePage({ approvalsOnly = fals
     setSaving(true);
     setActionError('');
     try {
-      await changePlatformHospitalStatus(dialog.hospital.id, dialog.action, reason);
+      const updatedHospital = await changePlatformHospitalStatus(dialog.hospital.id, dialog.action, reason);
       setDialog(null);
-      setMessage(`${dialog.hospital.name} status updated successfully.`);
+      setMessage(updatedHospital.activation_email_sent === false
+        ? `${dialog.hospital.name} was approved, but the activation email could not be delivered. Resend it after the cooldown.`
+        : `${dialog.hospital.name} status updated successfully.`);
       setRetryCount((current) => current + 1);
     } catch (requestError) {
       setActionError(getApiErrorMessage(requestError, 'Could not update hospital status.'));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function resendHospitalActivation() {
+    const hospital = detail.hospital;
+    if (!hospital?.activation_admin_id) return;
+    setResendingActivation(true);
+    setActionError('');
+    try {
+      const result = await resendPlatformHospitalActivation(
+        hospital.id,
+        hospital.activation_admin_id,
+      );
+      setMessage(result.message);
+    } catch (requestError) {
+      setActionError(getApiErrorMessage(requestError, 'Could not resend the hospital activation email.'));
+    } finally {
+      setResendingActivation(false);
     }
   }
 
@@ -553,7 +577,7 @@ export default function PlatformHospitalDirectoryLivePage({ approvalsOnly = fals
             <Button variant="secondary" onClick={() => setRetryCount((current) => current + 1)}>Try again</Button>
           </div>
         ) : isLoading ? (
-          <p role="status">Loading hospital registrations…</p>
+          <HealthNavInlineLoader label="Loading hospital registrations…" />
         ) : hospitals.length ? (
           <DirectoryTable
             hospitals={hospitals}
@@ -587,7 +611,7 @@ export default function PlatformHospitalDirectoryLivePage({ approvalsOnly = fals
 
       {dialog?.mode === 'details' && (
         <ManagementDialog title="Hospital registration details" description="Review the submitted application and recorded decisions." onClose={() => setDialog(null)}>
-          {detail.loading ? <p role="status">Loading hospital details…</p> : detail.error ? (
+          {detail.loading ? <HealthNavInlineLoader label="Loading hospital details…" /> : detail.error ? (
             <div className="platform-hospital__load-error">
               <ManagementNotice variant="error">{detail.error}</ManagementNotice>
               <Button variant="secondary" onClick={() => {
@@ -605,6 +629,16 @@ export default function PlatformHospitalDirectoryLivePage({ approvalsOnly = fals
               />
               <div className="management-form__footer">
                 <Button variant="secondary" onClick={() => setDialog(null)}>Close</Button>
+                {detail.hospital.status === 'approved' && detail.hospital.activation_admin_id && (
+                  <Button
+                    variant="secondary"
+                    isLoading={resendingActivation}
+                    disabled={resendingActivation}
+                    onClick={resendHospitalActivation}
+                  >
+                    <Mail size={15} aria-hidden="true" />Resend activation
+                  </Button>
+                )}
                 {['pending', 'resubmitted'].includes(detail.hospital.status) && (
                   <Button variant="secondary" onClick={() => { setActionError(''); setDialog({ ...dialog, mode: 'status', hospital: detail.hospital, action: 'begin_review' }); }}>
                     <ClipboardCheck size={15} aria-hidden="true" />Begin review

@@ -12,6 +12,7 @@ import {
 import Badge from '../../components/ui/Badge';
 import Card from '../../components/ui/Card';
 import PageHeader from '../../components/ui/PageHeader';
+import { HealthNavPageLoader } from '../../components/common/HealthNavLoading';
 import { ManagementNotice, ManagementStat } from '../../components/hospital-admin/ManagementPrimitives';
 import { getApiErrorMessage } from '../../services/apiErrors';
 import { listPlatformHospitals } from '../../services/platformHospitalService';
@@ -136,7 +137,7 @@ export default function PlatformDashboardLivePage() {
         {stats.map((stat) => <ManagementStat key={stat.label} {...stat} />)}
       </section>
       {dashboard.loading ? (
-        <p role="status">Loading platform hospital data…</p>
+        <HealthNavPageLoader label="Loading platform hospital data" rows={3} />
       ) : !dashboard.error && (
         <div className="platform-dashboard__main-grid">
           <Card className="platform-dashboard__panel">

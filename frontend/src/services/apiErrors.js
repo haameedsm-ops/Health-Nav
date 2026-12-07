@@ -50,6 +50,9 @@ export function getApiFieldErrors(error, fieldMap = {}) {
 }
 
 export function getApiErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
+  if (error?.name === 'InvalidApiResponseError') {
+    return error.message || 'HealthNav returned an unexpected response. Please try again later.';
+  }
   const status = error?.response?.status;
   const data = error?.response?.data;
   const responseError = data?.error;

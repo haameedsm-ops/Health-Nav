@@ -15,12 +15,14 @@ import HospitalRegisterPage from '../pages/auth/HospitalRegisterPage';
 import HospitalApplicationPage from '../pages/hospital-admin/HospitalApplicationPage';
 import PasswordResetRequestPage from '../pages/auth/PasswordResetRequestPage';
 import PasswordResetConfirmPage from '../pages/auth/PasswordResetConfirmPage';
+import AccountActivationPage from '../pages/auth/AccountActivationPage';
 import HospitalDashboardPage from '../pages/hospital-admin/DashboardPage';
 import HospitalProfilePage from '../pages/hospital-admin/HospitalProfilePage';
 import HospitalDoctorsPage from '../pages/hospital-admin/HospitalDoctorsPage';
 import HospitalDepartmentsPage from '../pages/hospital-admin/HospitalDepartmentsPage';
 import HospitalFacilitiesPage from '../pages/hospital-admin/HospitalFacilitiesPage';
 import HospitalServicesPage from '../pages/hospital-admin/HospitalServicesPage';
+import HospitalResourcePage from '../pages/hospital-admin/HospitalResourcePage';
 import DoctorRequestsRoute from '../pages/hospital-admin/DoctorRequestsRoute';
 import DiagnosticsRoute from '../pages/hospital-admin/DiagnosticsRoute';
 import HomePage from '../pages/public/HomePage';
@@ -35,9 +37,11 @@ import PriceComparisonPage from '../pages/public/PriceComparisonPage';
 import DoctorDashboardPage from '../pages/doctor/DoctorDashboardPage';
 import DoctorPortalProfilePage from '../pages/doctor/DoctorProfilePage';
 import DoctorAffiliationsPage from '../pages/doctor/DoctorAffiliationsPage';
+import DoctorListingsPage from '../pages/doctor/DoctorListingsPage';
 import DoctorVerificationPage from '../pages/doctor/DoctorVerificationPage';
 import {
   PlatformDashboardRoute,
+  PlatformDoctorDirectoryDisputesRoute,
   PlatformDoctorVerificationsRoute,
   PlatformHospitalApprovalsRoute,
   PlatformHospitalDirectoryRoute,
@@ -81,6 +85,7 @@ export const router = createBrowserRouter([
       { path: '/register/doctor', element: <GuestOnlyRoute><DoctorRegisterPage /></GuestOnlyRoute> },
       { path: '/password-reset', element: <GuestOnlyRoute><PasswordResetRequestPage /></GuestOnlyRoute> },
       { path: '/password-reset/confirm/:token', element: <PasswordResetConfirmPage /> },
+      { path: '/activate-account/:token', element: <AccountActivationPage /> },
       { path: '/register/hospital', element: <HospitalRegisterPage /> },
       {
         path: '/hospital/application',
@@ -97,6 +102,7 @@ export const router = createBrowserRouter([
       { path: 'verification', element: <DoctorVerificationPage /> },
       { path: 'profile', element: <DoctorPortalProfilePage /> },
       { path: 'affiliations', element: <DoctorAffiliationsPage /> },
+      { path: 'listings', element: <DoctorListingsPage /> },
     ],
   },
   {
@@ -115,11 +121,11 @@ export const router = createBrowserRouter([
       {
         path: 'fees',
         element: (
-          <PlaceholderNotice
-            title="Consultation Fees"
-            description="Review and manage consultation fee information for doctors and departments."
-            routePath="/hospital/fees"
-            portal="Hospital Admin Portal"
+          <HospitalResourcePage
+            resource="services"
+            categoryFilter="consultation"
+            titleOverride="Consultation Fees"
+            descriptionOverride="Manage consultation services and prices published by your hospital."
           />
         ),
       },
@@ -134,6 +140,7 @@ export const router = createBrowserRouter([
       { path: 'hospitals', element: <PlatformHospitalDirectoryRoute /> },
       { path: 'hospital-approvals', element: <PlatformHospitalApprovalsRoute /> },
       { path: 'professional-verifications', element: <PlatformDoctorVerificationsRoute /> },
+      { path: 'doctor-directory-disputes', element: <PlatformDoctorDirectoryDisputesRoute /> },
     ],
   },
   {

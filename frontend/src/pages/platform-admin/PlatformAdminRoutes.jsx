@@ -1,12 +1,14 @@
 import { lazy, Suspense } from 'react';
+import { HealthNavInlineLoader } from '../../components/common/HealthNavLoading';
 
 const PlatformDashboardPage = lazy(() => import('./PlatformDashboardLivePage'));
 const PlatformHospitalDirectoryPage = lazy(() => import('./PlatformHospitalDirectoryLivePage'));
 const PlatformDoctorVerificationsPage = lazy(() => import('./PlatformDoctorVerificationsPage'));
+const PlatformDoctorDirectoryDisputesPage = lazy(() => import('./PlatformDoctorDirectoryDisputesPage'));
 
 export function PlatformDashboardRoute() {
   return (
-    <Suspense fallback={<p role="status">Loading platform dashboard…</p>}>
+    <Suspense fallback={<HealthNavInlineLoader label="Loading platform dashboard…" />}>
       <PlatformDashboardPage />
     </Suspense>
   );
@@ -14,7 +16,7 @@ export function PlatformDashboardRoute() {
 
 export function PlatformHospitalDirectoryRoute() {
   return (
-    <Suspense fallback={<p role="status">Loading hospitals…</p>}>
+    <Suspense fallback={<HealthNavInlineLoader label="Loading hospitals…" />}>
       <PlatformHospitalDirectoryPage />
     </Suspense>
   );
@@ -22,7 +24,7 @@ export function PlatformHospitalDirectoryRoute() {
 
 export function PlatformHospitalApprovalsRoute() {
   return (
-    <Suspense fallback={<p role="status">Loading hospital approvals…</p>}>
+    <Suspense fallback={<HealthNavInlineLoader label="Loading hospital approvals…" />}>
       <PlatformHospitalDirectoryPage approvalsOnly />
     </Suspense>
   );
@@ -30,8 +32,16 @@ export function PlatformHospitalApprovalsRoute() {
 
 export function PlatformDoctorVerificationsRoute() {
   return (
-    <Suspense fallback={<p role="status">Loading professional verifications…</p>}>
+    <Suspense fallback={<HealthNavInlineLoader label="Loading professional verifications…" />}>
       <PlatformDoctorVerificationsPage />
+    </Suspense>
+  );
+}
+
+export function PlatformDoctorDirectoryDisputesRoute() {
+  return (
+    <Suspense fallback={<HealthNavInlineLoader label="Loading doctor directory disputes…" />}>
+      <PlatformDoctorDirectoryDisputesPage />
     </Suspense>
   );
 }

@@ -47,6 +47,14 @@ class LoginSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         email = attrs["email"].strip().lower()
+        pending_activation = User.objects.filter(
+            email__iexact=email,
+            activation_required=True,
+        ).first()
+        if pending_activation:
+            raise serializers.ValidationError({
+                "detail": "This account requires activation. Use the approval activation link sent to your email."
+            })
         user = authenticate(
             request=self.context.get("request"),
             username=email,
@@ -57,6 +65,21 @@ class LoginSerializer(serializers.Serializer):
         if not user.is_active:
             raise serializers.ValidationError({"detail": "This account is inactive."})
         attrs["user"] = user
+        return attrs
+
+
+class AccountActivationConfirmSerializer(serializers.Serializer):
+    token = serializers.CharField(trim_whitespace=False)
+    new_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    confirm_password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate(self, attrs):
+        if attrs["new_password"] != attrs["confirm_password"]:
+            raise serializers.ValidationError({"confirm_password": "Passwords do not match."})
+        try:
+            validate_password(attrs["new_password"])
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"new_password": list(exc.messages)})
         return attrs
 
 
@@ -99,6 +122,7 @@ class UserSummarySerializer(serializers.ModelSerializer):
             "phone",
             "is_active",
             "email_verified_at",
+            "activation_required",
             "roles",
             "hospital_memberships",
         )
@@ -107,6 +131,7 @@ class UserSummarySerializer(serializers.ModelSerializer):
             "email",
             "is_active",
             "email_verified_at",
+            "activation_required",
             "roles",
             "hospital_memberships",
         )

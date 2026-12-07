@@ -8,6 +8,10 @@ import api, {
   setAccessToken,
 } from '../services/api';
 import { getApiErrorMessage } from '../services/apiErrors';
+import {
+  shouldAttemptSessionRestore,
+  shouldShowSessionRestoreError,
+} from './sessionRestore';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -33,7 +37,8 @@ export function AuthProvider({ children }) {
 
     const restoreSession = async () => {
       try {
-        if (window.localStorage.getItem(AUTH_LOGOUT_STORAGE_KEY) === '1') return;
+        const loggedOut = window.localStorage.getItem(AUTH_LOGOUT_STORAGE_KEY) === '1';
+        if (!shouldAttemptSessionRestore(document.cookie, loggedOut)) return;
 
         await refreshAccessToken();
         if (!active) return;
@@ -41,7 +46,10 @@ export function AuthProvider({ children }) {
         if (active) setUser(response.data);
       } catch (error) {
         clearSession();
-        if (!error.response || error.response.status >= 500) {
+        if (error.response?.status === 401) {
+          window.localStorage.setItem(AUTH_LOGOUT_STORAGE_KEY, '1');
+        }
+        if (shouldShowSessionRestoreError(error)) {
           setSessionError(getApiErrorMessage(error, 'Your session could not be restored.'));
         }
       } finally {
@@ -76,11 +84,10 @@ export function AuthProvider({ children }) {
   };
 
   const registerDoctor = async (details) => {
-    const { data } = await api.post('/auth/register/doctor/', details);
-    setAccessToken(data.access);
-    window.localStorage.removeItem(AUTH_LOGOUT_STORAGE_KEY);
-    const { data: currentUser } = await api.get('/auth/me/');
-    setUser(currentUser);
+    const { data } = await api.post('/auth/register/doctor/', details, {
+      headers: details instanceof FormData ? { 'Content-Type': 'multipart/form-data' } : undefined,
+    });
+    window.localStorage.setItem(AUTH_LOGOUT_STORAGE_KEY, '1');
     setSessionError('');
     return data;
   };

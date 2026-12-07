@@ -6,6 +6,7 @@ import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
 import Input from '../../components/ui/Input';
 import PageHeader from '../../components/ui/PageHeader';
+import { HealthNavInlineLoader } from '../../components/common/HealthNavLoading';
 import {
   ManagementDialog,
   ManagementNotice,
@@ -171,6 +172,7 @@ function ResourceForm({ config, draft, onChange, onSubmit, onCancel, errors, sav
   function renderField(field) {
     const value = draft[field.name];
     const error = errors[field.name];
+    if (field.type === 'hidden') return null;
     if (field.type === 'checkbox') {
       return (
         <label className="management-form__check" key={field.name}>
@@ -263,8 +265,26 @@ function ResourceForm({ config, draft, onChange, onSubmit, onCancel, errors, sav
   );
 }
 
-export default function HospitalResourcePage({ resource }) {
-  const config = configurations[resource];
+export default function HospitalResourcePage({
+  resource,
+  categoryFilter,
+  titleOverride,
+  descriptionOverride,
+}) {
+  const config = useMemo(() => {
+    const baseConfig = configurations[resource];
+    if (!baseConfig || resource !== 'services' || !categoryFilter) return baseConfig;
+    return {
+      ...baseConfig,
+      title: titleOverride || baseConfig.title,
+      description: descriptionOverride || baseConfig.description,
+      fields: baseConfig.fields.map((field) => (
+        field.name === 'category'
+          ? { ...field, type: 'hidden', defaultValue: categoryFilter }
+          : field
+      )),
+    };
+  }, [categoryFilter, descriptionOverride, resource, titleOverride]);
   const { hospitalId, hospital } = useHospitalAdmin();
   const [records, setRecords] = useState([]);
   const [departments, setDepartments] = useState([]);
@@ -310,8 +330,9 @@ export default function HospitalResourcePage({ resource }) {
   }, [loadRecords]);
 
   const filteredRecords = useMemo(() => records.filter((record) => (
-    `${record.name} ${record.description || ''}`.toLowerCase().includes(search.trim().toLowerCase())
-  )), [records, search]);
+    (!categoryFilter || record.category === categoryFilter)
+    && `${record.name} ${record.description || ''}`.toLowerCase().includes(search.trim().toLowerCase())
+  )), [categoryFilter, records, search]);
 
   function openEditor(record = null) {
     setDraft(toDraft(config, record));
@@ -343,6 +364,7 @@ export default function HospitalResourcePage({ resource }) {
     setError('');
     try {
       const payload = buildPayload(config, draft);
+      if (categoryFilter) payload.category = categoryFilter;
       if (dialog.mode === 'edit') {
         await updateHospitalResource(hospitalId, resource, dialog.record.id, payload);
         setMessage(`${config.singular[0].toUpperCase()}${config.singular.slice(1)} updated.`);
@@ -457,7 +479,7 @@ export default function HospitalResourcePage({ resource }) {
             />
           </div>
           {loading ? (
-            <p role="status">Loading {config.title.toLowerCase()}…</p>
+            <HealthNavInlineLoader label={`Loading ${config.title.toLowerCase()}…`} />
           ) : error && !records.length ? (
             <p role="status">Records could not be displayed because the hospital API request failed.</p>
           ) : filteredRecords.length ? (

@@ -3,6 +3,7 @@ from django.contrib import admin
 from .models import (
     DoctorAffiliationEvent,
     DoctorHospitalAffiliation,
+    DoctorHospitalInvitation,
     DoctorProfile,
     DoctorVerificationEvent,
 )
@@ -20,6 +21,14 @@ class DoctorHospitalAffiliationAdmin(admin.ModelAdmin):
     list_display = ("doctor", "hospital", "department", "status", "is_active", "requested_at")
     list_filter = ("status", "is_active")
     search_fields = ("doctor__display_name", "hospital__name")
+
+
+@admin.register(DoctorHospitalInvitation)
+class DoctorHospitalInvitationAdmin(admin.ModelAdmin):
+    list_display = ("doctor", "hospital", "status", "expires_at", "created_at")
+    list_filter = ("status",)
+    search_fields = ("doctor__display_name", "hospital__name")
+    readonly_fields = ("token_hash",)
 
 
 @admin.register(DoctorVerificationEvent)

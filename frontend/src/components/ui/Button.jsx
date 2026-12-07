@@ -1,4 +1,4 @@
-import Spinner from './Spinner';
+import { HealthNavButtonLoader } from '../common/HealthNavLoading';
 import './ui.css';
 
 export default function Button({
@@ -21,7 +21,7 @@ export default function Button({
       aria-busy={isLoading || undefined}
       {...props}
     >
-      {isLoading && <Spinner size="sm" />}
+      {isLoading && <HealthNavButtonLoader />}
       {children}
     </button>
   );

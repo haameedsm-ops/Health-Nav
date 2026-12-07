@@ -4,6 +4,7 @@ import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import PageHeader from '../../components/ui/PageHeader';
+import { HealthNavPageLoader } from '../../components/common/HealthNavLoading';
 import { ManagementNotice } from '../../components/hospital-admin/ManagementPrimitives';
 import { getApiErrorMessage } from '../../services/apiErrors';
 import {
@@ -122,7 +123,7 @@ export default function HospitalApplicationPage() {
       {message && <ManagementNotice variant="success">{message}</ManagementNotice>}
       {error && <ManagementNotice variant="error">{error}</ManagementNotice>}
       {isLoading ? (
-        <p role="status">Loading your applications…</p>
+        <HealthNavPageLoader label="Loading your hospital applications" rows={2} />
       ) : applications.length ? (
         applications.map((application) => (
           <Card className="hospital-application-card" key={application.id}>

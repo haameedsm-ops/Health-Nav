@@ -2,15 +2,10 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import useAuth from './useAuth';
 import { getAuthenticatedLandingPath, hasHospitalMembership } from './routeAccess';
 import AuthFormMessage from '../components/auth/AuthFormMessage';
-import Spinner from '../components/ui/Spinner';
+import { HealthNavPageLoader } from '../components/common/HealthNavLoading';
 
 function LoadingSession() {
-  return (
-    <div className="auth-page" aria-live="polite">
-      <Spinner label="Restoring your HealthNav session" />
-      <p>Restoring your session...</p>
-    </div>
-  );
+  return <HealthNavPageLoader label="Restoring your HealthNav session" rows={2} />;
 }
 
 export function RequireAuthentication({ children, role }) {

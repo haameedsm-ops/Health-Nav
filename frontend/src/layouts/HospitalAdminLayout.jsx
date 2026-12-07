@@ -4,6 +4,7 @@ import {
   Activity,
   Building2,
   ClipboardList,
+  DollarSign,
   FlaskConical,
   LayoutDashboard,
   Layers,
@@ -34,6 +35,7 @@ const sidebarLinks = [
   { to: '/hospital/departments', label: 'Departments', icon: Layers },
   { to: '/hospital/facilities', label: 'Facilities', icon: Activity },
   { to: '/hospital/services', label: 'Consultation & Services', icon: HandHeart },
+  { to: '/hospital/fees', label: 'Consultation Fees', icon: DollarSign },
   { to: '/hospital/diagnostics', label: 'Diagnostics', icon: FlaskConical },
   { to: '/hospital/doctor-requests', label: 'Doctor Registration Requests', icon: ClipboardList },
 ];
@@ -172,7 +174,15 @@ function HospitalAdminContent({ user }) {
         </nav>
 
         <div className="admin-sidebar__footer">
-          <Link to="/" className="hospital-admin-sidebar__public-link">View Public Portal</Link>
+          {hospital?.hospital_id ? (
+            <Link to={`/hospitals/${hospital.hospital_id}`} className="hospital-admin-sidebar__public-link">
+              View Public Portal
+            </Link>
+          ) : (
+            <span className="hospital-admin-sidebar__public-link" aria-disabled="true">
+              View Public Portal
+            </span>
+          )}
           <LogoutButton className="hospital-admin-sidebar__logout">
             <LogOut size={16} aria-hidden="true" />
             Logout

@@ -271,10 +271,13 @@ class HospitalDirectoryApiTests(TestCase):
             ).status_code,
             404,
         )
-        self.assertEqual(
-            self.client.get(f"/api/v1/public/hospitals/{self.hospital.pk}/facilities/").data["count"],
-            1,
+        public_facility_response = self.client.get(
+            f"/api/v1/public/hospitals/{self.hospital.pk}/facilities/"
         )
+        self.assertEqual(public_facility_response.data["count"], 1)
+        self.assertNotIn("is_active", public_facility_response.data["results"][0])
+        self.assertNotIn("created_at", public_facility_response.data["results"][0])
+        self.assertNotIn("updated_at", public_facility_response.data["results"][0])
 
     def test_services_and_diagnostics_crud_validation_and_department_isolation(self):
         department = Department.objects.create(hospital=self.hospital, name="Cardiology")

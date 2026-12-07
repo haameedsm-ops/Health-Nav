@@ -78,9 +78,11 @@ The list below is a quick overview. The complete endpoint inventory (methods, ro
 - `POST /api/v1/doctors/affiliations/<id>/cancel/`
 - Hospital-scoped doctor requests and doctor directory under `/api/v1/hospitals/<hospital_id>/`
 - Platform doctor verification under `/api/v1/platform/doctors/registrations/`
+- `POST /api/v1/platform/doctors/registrations/<doctor_id>/activation/resend/` (Platform Admin)
 - Public doctor directory: `GET /api/v1/public/doctors/` and `GET /api/v1/public/doctors/<doctor_id>/`
 - `GET /api/v1/platform/hospitals/applications/` and
   `GET /api/v1/platform/hospitals/applications/<hospital_id>/` (Platform Admin)
+- `POST /api/v1/platform/hospitals/applications/<hospital_id>/administrators/<admin_id>/activation/resend/` (Platform Admin)
 - `GET /api/v1/platform/hospitals/applications/<hospital_id>/documents/<document_id>/` (Platform Admin; private audited download)
 - `POST /api/v1/platform/hospitals/applications/<hospital_id>/begin-review/`
 - `POST /api/v1/platform/hospitals/applications/<hospital_id>/request-information/` (requires a reason)
@@ -91,6 +93,12 @@ The list below is a quick overview. The complete endpoint inventory (methods, ro
 - Django Admin: `/admin/`
 
 Hospital registration is public: anonymous applicants submit representative account credentials, hospital details, and a private registration document in one multipart request. The account and pending application are created transactionally; credentials and access tokens are not returned, and the applicant signs in after submission. Applicants can access only their own applications and can respond only when additional information is requested. Operational hospital management requires an active membership to an approved hospital. Platform Admin review decisions and document downloads are permission-checked and audited. Public hospital data is limited to approved hospitals and active listings; public doctors must be verified and have an approved active affiliation to an approved hospital. Resource deletion uses soft deactivation.
+
+## Account activation
+
+Approval issues a one-time activation link only for an eligible, unactivated account. Doctor links require the approved doctor profile and its active doctor role. Hospital links bind the account to the exact active administrator membership and approved hospital; activation is refused if the account has ambiguous or additional active hospital memberships. Hospital activation emails go to the administrator account email, not the hospital's official contact email. Platform Admins can resend for an approved, still-unactivated account; a five-minute per-account cooldown applies, and each replacement revokes earlier outstanding links. Failed email delivery revokes the link and leaves the account inactive so an authorized resend can retry.
+
+Existing active accounts remain active and are not mass-deactivated. Legacy doctor activation tokens remain usable only if the account still meets current doctor eligibility checks. Hospital activation tokens created before the membership-binding migration lack that binding and are rejected; an eligible approved account must receive a replacement through the Platform Admin resend action.
 
 Platform hospital list filters accept `status`, `search`, and `ordering=created_at|-created_at`; the default order prioritizes pending applications. Public hospital search accepts `search`, `city`, and `type`. Price comparisons accept `name`, `category`, `city`, `hospital`, `min_price`, `max_price`, `ordering=price_asc|price_desc`, and standard pagination parameters. Public doctor filters accept `name`, `specialization`, `hospital`, `department`, `city`, `min_fee`, `max_fee`, `min_experience`, `max_experience`, `ordering`, and standard pagination parameters.
 

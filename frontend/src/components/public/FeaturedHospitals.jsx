@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
+import { HealthNavPageLoader } from '../common/HealthNavLoading';
 import { Building2, MapPin } from 'lucide-react';
 import { listHospitals } from '../../services/hospitalService';
 import AuthFormMessage from '../auth/AuthFormMessage';
@@ -50,7 +51,7 @@ export default function FeaturedHospitals() {
           Explore all hospitals
         </Link>
       </div>
-      {isLoading && <p role="status">Loading featured hospitals…</p>}
+      {isLoading && <HealthNavPageLoader label="Loading featured hospitals" rows={3} />}
       {error && <AuthFormMessage>{error}</AuthFormMessage>}
       {!isLoading && !error && hospitals.length === 0 && (
         <p className="featured-hospitals__empty">No hospitals are available to feature yet.</p>

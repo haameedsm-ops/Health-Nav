@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import {
   Building2,
   Bell,
+  ClipboardList,
   ChevronDown,
   HeartPulse,
   LayoutDashboard,
@@ -26,6 +27,7 @@ const sidebarLinks = [
   { to: '/platform/hospitals', label: 'Hospitals', icon: Building2 },
   { to: '/platform/hospital-approvals', label: 'Hospital Approvals', icon: ShieldCheck },
   { to: '/platform/professional-verifications', label: 'Professional Verifications', icon: Stethoscope },
+  { to: '/platform/doctor-directory-disputes', label: 'Doctor Directory Disputes', icon: ClipboardList },
 ];
 
 export default function PlatformAdminLayout() {

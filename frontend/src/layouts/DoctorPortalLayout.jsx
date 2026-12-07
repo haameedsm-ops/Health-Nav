@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Building2,
+  ClipboardList,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -21,6 +22,7 @@ const links = [
   { to: '/doctor/verification', label: 'Professional Verification', icon: ShieldCheck },
   { to: '/doctor/profile', label: 'Professional Profile', icon: UserRound },
   { to: '/doctor/affiliations', label: 'Hospital Affiliations', icon: Building2 },
+  { to: '/doctor/listings', label: 'Hospital Listings & Claims', icon: ClipboardList },
 ];
 
 export default function DoctorPortalLayout() {

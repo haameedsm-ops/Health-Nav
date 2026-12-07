@@ -13,6 +13,7 @@ class User(AbstractBaseUser, PermissionsMixin, TimestampedModel):
     email = models.EmailField(max_length=254, unique=True)
     phone = models.CharField(max_length=20, blank=True)
     is_active = models.BooleanField(default=True)
+    activation_required = models.BooleanField(default=False)
     is_staff = models.BooleanField(default=False)
     email_verified_at = models.DateTimeField(null=True, blank=True)
 
@@ -73,6 +74,41 @@ class UserRole(TimestampedModel):
     def __str__(self):
         state = "revoked" if self.revoked_at else "active"
         return f"{self.user.email}:{self.role}:{state}"
+
+
+class AccountActivationToken(models.Model):
+    class Purpose(models.TextChoices):
+        DOCTOR = "doctor", "Doctor"
+        HOSPITAL = "hospital", "Hospital"
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="account_activation_tokens",
+    )
+    hospital = models.ForeignKey(
+        "hospitals.Hospital",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="account_activation_tokens",
+    )
+    hospital_membership = models.ForeignKey(
+        "hospitals.HospitalAdminMembership",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="account_activation_tokens",
+    )
+    purpose = models.CharField(max_length=20, choices=Purpose.choices)
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
 
 
 class PasswordResetToken(models.Model):

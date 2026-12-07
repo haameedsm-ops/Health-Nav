@@ -689,6 +689,124 @@
     padding: 0;
   }
 
+  .hospital-doctor-listings {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
+  }
+
+  .hospital-doctor-listings__heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+
+  .hospital-doctor-listings__heading h2 {
+    color: var(--text-primary);
+    font-size: var(--text-base);
+    font-weight: var(--font-semibold);
+  }
+
+  .hospital-doctor-listings__heading p,
+  .hospital-doctor-listings__hint {
+    margin-top: 3px;
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+  }
+
+  .hospital-doctor-listings__form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .hospital-doctor-listings__field {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-2);
+  }
+
+  .hospital-doctor-listings__field--wide,
+  .hospital-doctor-listings__form-actions {
+    grid-column: 1 / -1;
+  }
+
+  .hospital-doctor-listings__form-actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .hospital-doctor-listings__list {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .hospital-doctor-listings__item {
+    display: flex;
+    min-width: 0;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-block: var(--space-3);
+    border-bottom: 1px solid var(--border-default);
+  }
+
+  .hospital-doctor-listings__item h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--text-primary);
+    font-size: var(--text-sm);
+  }
+
+  .hospital-doctor-listings__item p {
+    margin-top: var(--space-1);
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
+  }
+
+  .hospital-doctor-listings__badges,
+  .hospital-doctor-listings__item-actions,
+  .hospital-doctor-listings__claim-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+  }
+
+  .hospital-doctor-listings__claim-actions > .ui-field {
+    flex: 1 1 240px;
+  }
+
+  .hospital-doctor-listings__claim {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .hospital-doctor-listings__item-actions {
+    flex: 0 0 auto;
+    margin-top: 0;
+  }
+
+  @media (max-width: 640px) {
+    .hospital-doctor-listings__form {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .hospital-doctor-listings__field--wide,
+    .hospital-doctor-listings__form-actions {
+      grid-column: auto;
+    }
+
+    .hospital-doctor-listings__item {
+      flex-direction: column;
+    }
+  }
+
   .hospital-doctors__modal,
   .hospital-doctors__modal--details {
     width: 100%;

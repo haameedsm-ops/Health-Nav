@@ -9,9 +9,11 @@ from datetime import timedelta
 import hashlib
 import re
 
-from apps.accounts.models import PasswordResetToken, User, UserRole
+from apps.accounts.activation import issue_account_activation
+from apps.accounts.models import AccountActivationToken, PasswordResetToken, User, UserRole
 from apps.accounts.roles import active_roles, bootstrap_platform_admin, grant_role, revoke_role
 from apps.hospitals.models import Hospital, HospitalAdminMembership
+from apps.doctors.models import DoctorProfile
 
 
 class UserModelTests(TestCase):
@@ -166,6 +168,123 @@ class AuthenticationTests(TestCase):
             full_name="Login User",
         )
         grant_role(self.user, "patient")
+
+    def test_activation_confirm_sets_password_and_prevents_reuse(self):
+        pending = User.objects.create_user(
+            email="activation@example.com",
+            password=None,
+            full_name="Pending Doctor",
+            is_active=False,
+            activation_required=True,
+        )
+        grant_role(pending, "doctor", self_registration=True)
+        DoctorProfile.objects.create(
+            user=pending,
+            display_name="Pending Doctor",
+            qualifications="MBBS, MD",
+            specialization="Cardiology",
+            experience_years=5,
+            registration_number="ACTIVATION-TEST-1",
+            professional_category=DoctorProfile.ProfessionalCategory.MODERN_MEDICINE,
+            issuing_council="State Medical Council",
+            verification_status=DoctorProfile.VerificationStatus.APPROVED,
+        )
+        raw_token = issue_account_activation(pending, AccountActivationToken.Purpose.DOCTOR)
+
+        before_activation = self.client.post(
+            "/api/v1/auth/token/",
+            {"email": "activation@example.com", "password": "Unused-pass-123"},
+            format="json",
+        )
+        self.assertEqual(before_activation.status_code, 400)
+
+        activated = self.client.post(
+            "/api/v1/auth/activate/confirm/",
+            {
+                "token": raw_token,
+                "new_password": "Activated-pass-123",
+                "confirm_password": "Activated-pass-123",
+            },
+            format="json",
+        )
+        self.assertEqual(activated.status_code, 200, activated.data)
+        pending.refresh_from_db()
+        self.assertTrue(pending.is_active)
+        self.assertFalse(pending.activation_required)
+        self.assertTrue(pending.check_password("Activated-pass-123"))
+        self.assertIsNotNone(pending.email_verified_at)
+
+        reused = self.client.post(
+            "/api/v1/auth/activate/confirm/",
+            {
+                "token": raw_token,
+                "new_password": "Another-pass-123",
+                "confirm_password": "Another-pass-123",
+            },
+            format="json",
+        )
+        self.assertEqual(reused.status_code, 400)
+
+    def test_activation_rejects_expired_revoked_and_invalid_tokens(self):
+        pending = User.objects.create_user(
+            email="activation-states@example.com",
+            password=None,
+            full_name="Pending Account",
+            is_active=False,
+            activation_required=True,
+        )
+        grant_role(pending, "doctor", self_registration=True)
+        DoctorProfile.objects.create(
+            user=pending,
+            display_name="Pending Account",
+            qualifications="MBBS, MD",
+            specialization="Cardiology",
+            experience_years=5,
+            registration_number="ACTIVATION-TEST-2",
+            professional_category=DoctorProfile.ProfessionalCategory.MODERN_MEDICINE,
+            issuing_council="State Medical Council",
+            verification_status=DoctorProfile.VerificationStatus.APPROVED,
+        )
+        raw_token = issue_account_activation(pending, AccountActivationToken.Purpose.DOCTOR)
+        activation = AccountActivationToken.objects.get(user=pending)
+
+        activation.expires_at = timezone.now() - timedelta(minutes=1)
+        activation.save(update_fields=["expires_at"])
+        expired = self.client.post(
+            "/api/v1/auth/activate/confirm/",
+            {
+                "token": raw_token,
+                "new_password": "Activated-pass-123",
+                "confirm_password": "Activated-pass-123",
+            },
+            format="json",
+        )
+        self.assertEqual(expired.status_code, 400)
+
+        activation.expires_at = timezone.now() + timedelta(hours=1)
+        activation.revoked_at = timezone.now()
+        activation.save(update_fields=["expires_at", "revoked_at"])
+        revoked = self.client.post(
+            "/api/v1/auth/activate/confirm/",
+            {
+                "token": raw_token,
+                "new_password": "Activated-pass-123",
+                "confirm_password": "Activated-pass-123",
+            },
+            format="json",
+        )
+        self.assertEqual(revoked.status_code, 400)
+
+        invalid = self.client.post(
+            "/api/v1/auth/activate/confirm/",
+            {
+                "token": "invalid-token",
+                "new_password": "Activated-pass-123",
+                "confirm_password": "Activated-pass-123",
+            },
+            format="json",
+        )
+        self.assertEqual(invalid.status_code, 400)
 
     def test_duplicate_registration(self):
         response = self.client.post(

@@ -5,11 +5,36 @@ from .views import (
     PlatformDoctorRegistrationDetailView,
     PlatformDoctorRegistrationsView,
     RejectDoctorRegistrationView,
+    ResendDoctorActivationView,
     RequestDoctorInformationView,
     PlatformDoctorVerificationDocumentView,
+    PlatformDoctorListingClaimDisputesView,
+    ResolveAffiliationEndingDisputeView,
+    ResolveDoctorListingClaimDisputeView,
+    PlatformAffiliationEndingDisputesView,
 )
 
 urlpatterns = [
+    path(
+        "listing-claims/disputes/",
+        PlatformDoctorListingClaimDisputesView.as_view(),
+        name="platform-doctor-listing-claim-disputes",
+    ),
+    path(
+        "listing-claims/disputes/<int:claim_id>/resolve/",
+        ResolveDoctorListingClaimDisputeView.as_view(),
+        name="platform-doctor-listing-claim-dispute-resolve",
+    ),
+    path(
+        "affiliation-ending-disputes/",
+        PlatformAffiliationEndingDisputesView.as_view(),
+        name="platform-doctor-affiliation-ending-disputes",
+    ),
+    path(
+        "affiliation-ending-disputes/<int:affiliation_id>/resolve/",
+        ResolveAffiliationEndingDisputeView.as_view(),
+        name="platform-doctor-affiliation-ending-dispute-resolve",
+    ),
     path("registrations/", PlatformDoctorRegistrationsView.as_view(), name="platform-doctor-registrations"),
     path(
         "registrations/<int:doctor_id>/",
@@ -20,6 +45,11 @@ urlpatterns = [
         "registrations/<int:doctor_id>/approve/",
         ApproveDoctorRegistrationView.as_view(),
         name="platform-doctor-approve",
+    ),
+    path(
+        "registrations/<int:doctor_id>/activation/resend/",
+        ResendDoctorActivationView.as_view(),
+        name="platform-doctor-activation-resend",
     ),
     path(
         "registrations/<int:doctor_id>/reject/",

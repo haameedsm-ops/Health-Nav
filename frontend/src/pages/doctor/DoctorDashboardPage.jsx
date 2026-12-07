@@ -5,6 +5,7 @@ import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import PageHeader from '../../components/ui/PageHeader';
+import { HealthNavPageLoader } from '../../components/common/HealthNavLoading';
 import { ManagementNotice, ManagementStat } from '../../components/hospital-admin/ManagementPrimitives';
 import { getApiErrorMessage } from '../../services/apiErrors';
 import {
@@ -90,7 +91,7 @@ export default function DoctorDashboardPage() {
       <section className="doctor-portal-page__stats" aria-label="Doctor account overview">
         {stats.map((item) => <ManagementStat key={item.label} {...item} />)}
       </section>
-      {data.loading ? <p role="status">Loading your doctor information…</p> : !data.error && (
+      {data.loading ? <HealthNavPageLoader label="Loading your doctor information" rows={3} /> : !data.error && (
         <>
           {verificationStatus && (
             <ManagementNotice variant={verificationStatus === 'approved' ? 'success' : verificationStatus === 'rejected' ? 'error' : 'info'}>

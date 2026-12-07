@@ -1,4 +1,5 @@
 import api from './api';
+import { fetchAllPages } from './paginatedResults';
 
 function getResults(data) {
   if (Array.isArray(data)) return data;
@@ -62,6 +63,23 @@ export async function listAllMyAffiliations(options = {}) {
   return { count, results };
 }
 
+export async function listMyDoctorInvitations(params = {}, options = {}) {
+  const { data } = await api.get('/doctors/invitations/', { params, ...options });
+  return {
+    count: data?.count ?? getResults(data).length,
+    results: getResults(data),
+  };
+}
+
+export async function respondToDoctorInvitation(invitationId, action, reason = '', options = {}) {
+  const { data } = await api.post(
+    `/doctors/invitations/${invitationId}/respond/`,
+    { action, reason },
+    options,
+  );
+  return data;
+}
+
 export async function requestHospitalAffiliation(payload, options = {}) {
   const { data } = await api.post('/doctors/affiliations/', payload, options);
   return data;
@@ -69,5 +87,56 @@ export async function requestHospitalAffiliation(payload, options = {}) {
 
 export async function cancelHospitalAffiliation(id, options = {}) {
   const { data } = await api.post(`/doctors/affiliations/${id}/cancel/`, {}, options);
+  return data;
+}
+
+export async function requestHospitalAffiliationEnd(id, reason, options = {}) {
+  const { data } = await api.post(`/doctors/affiliations/${id}/end/`, { reason }, options);
+  return data;
+}
+
+export async function respondToHospitalAffiliationEnd(id, action, reason = '', options = {}) {
+  const { data } = await api.post(
+    `/doctors/affiliations/${id}/respond-ending/`,
+    { action, reason },
+    options,
+  );
+  return data;
+}
+
+export async function listDoctorListingClaims(params = {}, options = {}) {
+  const { data } = await api.get('/doctors/listing-claims/', { params, ...options });
+  const results = getResults(data);
+  return {
+    count: data?.count ?? results.length,
+    next: data?.next || null,
+    previous: data?.previous || null,
+    results,
+  };
+}
+
+export async function listAllDoctorListingClaims(options = {}) {
+  return fetchAllPages(
+    (page, pageSize) => listDoctorListingClaims({ page, page_size: pageSize }, options),
+  );
+}
+
+export async function submitDoctorListingClaim(payload, options = {}) {
+  const { data } = await api.post('/doctors/listing-claims/', payload, options);
+  return data;
+}
+
+export async function cancelDoctorListingClaim(id, options = {}) {
+  const { data } = await api.post(`/doctors/listing-claims/${id}/cancel/`, {}, options);
+  return data;
+}
+
+export async function resubmitDoctorListingClaim(id, reason, options = {}) {
+  const { data } = await api.post(`/doctors/listing-claims/${id}/resubmit/`, { reason }, options);
+  return data;
+}
+
+export async function disputeDoctorListingClaim(id, reason, options = {}) {
+  const { data } = await api.post(`/doctors/listing-claims/${id}/dispute/`, { reason }, options);
   return data;
 }

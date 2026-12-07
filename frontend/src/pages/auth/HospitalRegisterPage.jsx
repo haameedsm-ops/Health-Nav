@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Building2,
   FileCheck2,
   HeartPulse,
-  LockKeyhole,
   Mail,
   MapPin,
   Phone,
@@ -22,7 +21,6 @@ import './auth-pages.css';
 const initialForm = {
   representativeName: '',
   accountEmail: '',
-  accountPassword: '',
   representativePhone: '',
   hospitalName: '',
   hospitalType: '',
@@ -60,6 +58,7 @@ export default function HospitalRegisterPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState('');
+  const submitLock = useRef(false);
 
   const updateField = (field) => (event) => {
     const value = field === 'terms' ? event.target.checked : event.target.value;
@@ -99,9 +98,6 @@ export default function HospitalRegisterPage() {
       if (!form.accountEmail.trim() || !validateEmail(form.accountEmail)) {
         nextErrors.accountEmail = 'Enter a valid account email address.';
       }
-      if (!form.accountPassword) {
-        nextErrors.accountPassword = 'Create a password for the applicant account.';
-      }
       if (form.representativePhone && !validateIndianPhone(form.representativePhone)) {
         nextErrors.representativePhone = 'Enter a valid Indian mobile number.';
       }
@@ -122,18 +118,19 @@ export default function HospitalRegisterPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitLock.current || submitted) return;
     const nextErrors = validate();
     setErrors(nextErrors);
     setMessage('');
     if (Object.keys(nextErrors).length) return;
 
+    submitLock.current = true;
     setIsSubmitting(true);
     try {
       const payload = new FormData();
       if (!user) {
         payload.append('full_name', form.representativeName.trim());
         payload.append('email', form.accountEmail.trim());
-        payload.append('password', form.accountPassword);
         payload.append('phone', form.representativePhone.trim());
       }
       payload.append('authorized_representative', 'true');
@@ -170,6 +167,7 @@ export default function HospitalRegisterPage() {
       }));
       setMessage(getApiErrorMessage(error, 'We could not submit the hospital application. Please try again.'));
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   };
@@ -262,7 +260,6 @@ export default function HospitalRegisterPage() {
             <div className="auth-form__grid">
               <Input id="representative-name" label="Authorized representative name" icon={User} value={form.representativeName} onChange={updateField('representativeName')} error={errors.representativeName} autoComplete="name" required />
               <Input id="representative-email" label="Account email" type="email" icon={Mail} value={form.accountEmail} onChange={updateField('accountEmail')} error={errors.accountEmail} autoComplete="email" required />
-              <Input id="representative-password" label="Create password" type="password" icon={LockKeyhole} value={form.accountPassword} onChange={updateField('accountPassword')} error={errors.accountPassword} autoComplete="new-password" required />
               <Input id="representative-phone" label="Representative phone (optional)" type="tel" icon={Phone} value={form.representativePhone} onChange={updateField('representativePhone')} error={errors.representativePhone} autoComplete="tel" />
             </div>
           )}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { HeartPulse, Mail } from 'lucide-react';
 import Button from '../../components/ui/Button';
@@ -21,6 +21,7 @@ export default function LoginPage() {
   const [message, setMessage] = useState(location.state?.notice || '');
   const [forgotMessage, setForgotMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLock = useRef(false);
 
   const updateCredential = (field) => (event) => {
     const value = event.target.value;
@@ -32,6 +33,7 @@ export default function LoginPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitLock.current) return;
     const nextErrors = {};
     if (!email.trim()) nextErrors.email = 'Enter your email address.';
     else if (!validateEmail(email)) nextErrors.email = 'Enter a valid email address.';
@@ -43,6 +45,7 @@ export default function LoginPage() {
       return;
     }
 
+    submitLock.current = true;
     setIsSubmitting(true);
     try {
       const user = await login(email.trim(), password);
@@ -56,6 +59,7 @@ export default function LoginPage() {
     } catch (error) {
       setMessage(getApiErrorMessage(error, 'We could not sign you in. Please try again.'));
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   };

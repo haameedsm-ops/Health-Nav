@@ -5,14 +5,25 @@ import Badge from '../../components/ui/Badge';
 import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
 import AuthFormMessage from '../../components/auth/AuthFormMessage';
+import { HealthNavPageLoader } from '../../components/common/HealthNavLoading';
 import { getApiErrorMessage } from '../../services/apiErrors';
 import { getDoctor } from '../../services/doctorService';
+import useAuth from '../../auth/useAuth';
+import { isPatientItemSaved, recordRecentDoctor, toggleSavedPatientItem } from '../../utils/patientDiscoveryStorage';
 import './directory-pages.css';
+
+const affiliationStatusVariants = {
+  approved: 'success',
+  ending_requested: 'neutral',
+  ending_disputed: 'warning',
+};
 
 export default function DoctorProfilePage() {
   const { id } = useParams();
+  const { user } = useAuth();
   const [retryCount, setRetryCount] = useState(0);
   const requestKey = `${id}:${retryCount}`;
+  const [saved, setSaved] = useState(false);
   const [profile, setProfile] = useState({
     key: '',
     doctor: null,
@@ -26,7 +37,11 @@ export default function DoctorProfilePage() {
 
     getDoctor(id, { signal: controller.signal })
       .then((doctor) => {
-        if (active) setProfile({ key: requestKey, doctor, notFound: false, error: '' });
+        if (active) {
+          setProfile({ key: requestKey, doctor, notFound: false, error: '' });
+          setSaved(isPatientItemSaved(user, 'doctor', doctor.id));
+          if (user?.roles?.includes('patient')) recordRecentDoctor(user, doctor);
+        }
       })
       .catch((error) => {
         if (!active || controller.signal.aborted) return;
@@ -46,14 +61,14 @@ export default function DoctorProfilePage() {
       active = false;
       controller.abort();
     };
-  }, [id, requestKey]);
+  }, [id, requestKey, user]);
 
   const isLoading = profile.key !== requestKey;
   const doctor = isLoading ? null : profile.doctor;
   const affiliations = doctor?.affiliations || [];
 
   if (isLoading) {
-    return <div className="directory-page" role="status">Loading doctor profile…</div>;
+    return <div className="directory-page"><HealthNavPageLoader label="Loading doctor profile" rows={2} /></div>;
   }
 
   if (profile.error) {
@@ -102,9 +117,19 @@ export default function DoctorProfilePage() {
         </div>
         <div className="doctor-profile-header__content">
           {doctor.credential_verified && <Badge variant="success">Verified credentials</Badge>}
+          {doctor.credential_under_review && <Badge variant="warning">Credentials under review</Badge>}
           {doctor.professional_category && <Badge variant="neutral">{doctor.professional_category.replaceAll('_', ' ')}</Badge>}
           {doctor.specialization && <Badge variant="info">{doctor.specialization}</Badge>}
           <h1>{doctor.display_name}</h1>
+          {user?.roles?.includes('patient') && (
+            <button
+              type="button"
+              className="ui-btn ui-btn--secondary ui-btn--sm"
+              onClick={() => setSaved(toggleSavedPatientItem(user, 'doctor', doctor))}
+            >
+              {saved ? 'Saved' : 'Save doctor'}
+            </button>
+          )}
           <p className="doctor-profile-header__qualification">
             {doctor.qualifications || 'Qualifications not provided.'}
           </p>
@@ -127,6 +152,9 @@ export default function DoctorProfilePage() {
             <p>Professional overview</p><h2>About {doctor.display_name}</h2>
           </div>
           <p>{doctor.biography || 'No professional biography is available.'}</p>
+          {doctor.consultation_fee != null && (
+            <p><strong>Doctor-wide consultation fee:</strong> {doctor.currency} {doctor.consultation_fee}</p>
+          )}
           <h3>Departments</h3>
           {affiliations.some((item) => item.department_name) ? (
             <ul className="directory-chip-list">
@@ -135,6 +163,37 @@ export default function DoctorProfilePage() {
             </ul>
           ) : <p>No department information is available.</p>}
         </Card>
+        {doctor.hospital_listings?.length > 0 && (
+          <Card className="directory-detail-card">
+            <div className="directory-detail-card__heading">
+              <p>Hospital-specific details</p><h2>Hospital listings</h2>
+            </div>
+            <ul className="doctor-profile-affiliations">
+              {doctor.hospital_listings.map((listing) => (
+                <li key={listing.id}>
+                  <Link to={`/hospitals/${listing.hospital_id}`}>
+                    <Building2 size={17} aria-hidden="true" />
+                    <span>{listing.hospital_name}</span>
+                    <ArrowUpRight size={15} aria-hidden="true" />
+                  </Link>
+                  {listing.department_name && <p>{listing.department_name}</p>}
+                  {listing.designation && <p>{listing.designation}</p>}
+                  {!!listing.languages?.length && <p>Languages: {listing.languages.join(', ')}</p>}
+                  {listing.consultation_fee != null && (
+                    <p>{listing.currency} {listing.consultation_fee} · Hospital-specific fee</p>
+                  )}
+                  {listing.schedule?.length > 0 && (
+                    <p>
+                      Published schedule: {listing.schedule.map((slot) => (
+                        `${slot.day} ${slot.start}–${slot.end}`
+                      )).join(' · ')}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
         <Card className="directory-detail-card">
           <div className="directory-detail-card__heading">
             <p>Professional affiliations</p><h2>Hospitals</h2>
@@ -148,6 +207,14 @@ export default function DoctorProfilePage() {
                     <span>{affiliation.hospital_name}</span>
                     <ArrowUpRight size={15} aria-hidden="true" />
                   </Link>
+                  {affiliation.status_label && (
+                    <Badge
+                      className="doctor-affiliation-status"
+                      variant={affiliationStatusVariants[affiliation.status] || 'neutral'}
+                    >
+                      {affiliation.status_label}
+                    </Badge>
+                  )}
                   {affiliation.department_name && <p>{affiliation.department_name}</p>}
                   {affiliation.city && (
                     <p className="doctor-profile-affiliations__city">

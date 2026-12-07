@@ -24,6 +24,15 @@ class IsPlatformAdmin(HasRole):
 class IsDoctor(HasRole):
     role = "doctor"
 
+    def has_permission(self, request, view):
+        if not super().has_permission(request, view):
+            return False
+        return bool(request.user.is_active and not request.user.activation_required)
+
+
+class IsDoctorForVerification(HasRole):
+    role = "doctor"
+
 
 class IsPatient(HasRole):
     role = "patient"
@@ -42,6 +51,8 @@ class HasActiveHospitalMembership(BasePermission):
 class IsHospitalMember(BasePermission):
     def has_permission(self, request, view):
         if not request.user or not request.user.is_authenticated:
+            return False
+        if not request.user.is_active or request.user.activation_required:
             return False
         hospital_id = view.kwargs.get("hospital_id")
         if hospital_id is None:
@@ -67,6 +78,10 @@ class IsHospitalManager(BasePermission):
         hospital_id = view.kwargs.get("hospital_id")
         hospital = Hospital.objects.filter(pk=hospital_id).only("status").first()
         if not hospital or hospital.status != Hospital.Status.APPROVED:
+            return False
+        if not request.user or not request.user.is_authenticated:
+            return False
+        if not request.user.is_active or request.user.activation_required:
             return False
         if has_active_role(request.user, "platform_admin"):
             return True

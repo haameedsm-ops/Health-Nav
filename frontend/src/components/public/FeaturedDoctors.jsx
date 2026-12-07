@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AuthFormMessage from '../auth/AuthFormMessage';
 import DoctorCard from './DoctorCard';
+import { HealthNavPageLoader } from '../common/HealthNavLoading';
 import { listDoctors } from '../../services/doctorService';
 import '../../pages/public/directory-pages.css';
 
@@ -45,7 +46,7 @@ export default function FeaturedDoctors() {
           Browse all doctors
         </Link>
       </div>
-      {isLoading && <p role="status">Loading doctor profiles…</p>}
+      {isLoading && <HealthNavPageLoader label="Loading doctor profiles" rows={3} />}
       {error && <AuthFormMessage>{error}</AuthFormMessage>}
       {!isLoading && !error && doctors.length === 0 && (
         <p>No public doctor profiles are available yet.</p>

@@ -4,12 +4,15 @@ import { Search, MapPin } from 'lucide-react';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
+import AuthFormMessage from '../../components/auth/AuthFormMessage';
+import usePublicDepartments from '../../hooks/usePublicDepartments';
 
 export default function HeroSection() {
   const [query, setQuery] = useState('');
   const [location, setLocation] = useState('');
   const [department, setDepartment] = useState('');
   const navigate = useNavigate();
+  const { departments, error, retry } = usePublicDepartments();
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -55,14 +58,19 @@ export default function HeroSection() {
             onChange={(event) => setDepartment(event.target.value)}
           >
             <option value="">All Departments</option>
-            <option value="cardiology">Cardiology</option>
-            <option value="orthopedics">Orthopedics</option>
-            <option value="neurology">Neurology</option>
-            <option value="pediatrics">Pediatrics</option>
-            <option value="dermatology">Dermatology</option>
-            <option value="general-medicine">General Medicine</option>
+            {departments.map((item) => (
+              <option key={item.slug} value={item.name}>{item.name}</option>
+            ))}
           </select>
         </div>
+        {error && (
+          <div className="hero-section__department-error">
+            <AuthFormMessage>{error}</AuthFormMessage>
+            <Button type="button" variant="secondary" size="sm" onClick={retry}>
+              Retry departments
+            </Button>
+          </div>
+        )}
         <Button className="hero-section__submit" type="submit" variant="primary" size="lg">
           Search Hospitals
         </Button>

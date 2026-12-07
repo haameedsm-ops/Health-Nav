@@ -25,11 +25,16 @@
 | `POST /auth/logout/` | Authenticated account, any role | Optional `refresh` (or cookie plus matching CSRF token) | `200` `{success, message}`; supplied refresh token is blacklisted |
 | `POST /auth/password-reset/request/` | Public password reset request; generic response does not reveal account existence | `email` | `200` generic instructions response; registered active accounts receive a console or SMTP email |
 | `POST /auth/password-reset/confirm/` | Public password reset confirmation | `token`, `new_password`, `confirm_password` | `200` success; the token is consumed and outstanding refresh tokens are blacklisted |
+| `POST /auth/activate/confirm/` | Public, single-use account activation | `token`, `new_password`, `confirm_password` | `200` after purpose, role, account, and membership checks pass; token consumption is atomic |
 | `GET /auth/me/` | Authenticated account, any role | None | User summary: `id`, `full_name`, `email`, `phone`, activation/verification status, active `roles`, and active `hospital_memberships` |
 | `PATCH /auth/me/` | Authenticated account, any role | `full_name`, `phone` | Updated user summary; role/email/activation/membership fields are read-only |
 | `POST /auth/register/doctor/` | Public doctor account registration | `full_name`, `email`, `password`; optional `phone`, `display_name`, `qualifications`, `specialization`, `experience_years`, `registration_number`, `biography`, `languages`, `consultation_fee`, `currency` | `201` `{success, profile, access}`; refresh JWT is an HttpOnly cookie; credentials are not submitted or verified and profile starts `not_submitted` |
+| `POST /platform/doctors/registrations/{doctor_id}/activation/resend/` | Platform Admin; approved doctor whose account still requires activation | None | `200` safe status message; email is sent to the doctor's account email; a five-minute cooldown returns `429` |
+| `POST /platform/hospitals/applications/{hospital_id}/administrators/{admin_id}/activation/resend/` | Platform Admin; approved hospital and its eligible unactivated administrator | None | `200` safe status message; email is sent to the administrator account email; a five-minute cooldown returns `429` |
 
-Patient/doctor duplicate registration and field validation return `400`. Hospital registration is public and creates the authorized representative account and pending hospital application in one transaction. Duplicate identities return `409`; credentials are never returned and the applicant is not automatically logged in. Email verification/email notifications are not configured, so the applicant uses the supplied email/password to sign in and view application status.
+Patient/doctor duplicate registration and field validation return `400`. Hospital registration is public and creates the authorized representative account and pending hospital application in one transaction. Duplicate identities return `409`; credentials are never returned and the applicant is not automatically logged in. Approved but unactivated doctor and hospital administrator accounts receive a single-use activation email. Hospital activation is bound to the exact administrator membership and does not use the hospital contact email.
+
+Existing active accounts remain active. Legacy doctor activation tokens can still be consumed only if the account meets current doctor eligibility requirements; legacy hospital activation tokens without a bound administrator membership are rejected and must be replaced through the authorized resend endpoint.
 
 Example patient registration:
 
@@ -65,7 +70,8 @@ The frontend keeps the access token in memory, sends it as a Bearer token for au
 | `GET /hospitals/my-application/` | Authenticated applicant; only their active-membership applications | None | Paginated applicant application summaries, including status, status history, and rejection reason |
 | `POST /hospitals/<hospital_id>/application-response/` | Authenticated active applicant for their own hospital; only while additional information is requested | Multipart `response` and/or `registration_document` | Updated applicant application with `resubmitted` status |
 | `GET /hospitals/<hospital_id>/profile/` | Active member of an approved hospital | None | Hospital profile |
-| `PATCH /hospitals/<hospital_id>/profile/` | Active member of an approved hospital | Profile fields: `name`, `hospital_type`, `registration_number`, `registration_type`, `established_year`, `description`, `website`, `address`, `city`, `state`, `postal_code`, `contact_email`, `contact_phone`, coordinates, bed count, emergency/24-hour availability, and opening/closing times | Updated hospital profile |
+| `PATCH /hospitals/<hospital_id>/profile/` | Active member of an approved hospital | Profile fields: `name`, `hospital_type`, `established_year`, `description`, `website`, `address`, `city`, `state`, `postal_code`, `contact_email`, `contact_phone`, coordinates, bed count, emergency/24-hour availability, and opening/closing times. Verified `registration_number` and `registration_type` cannot be changed through profile management | Updated hospital profile |
+| `GET /hospitals/<hospital_id>/activity/` | Active member of the specified approved hospital | None | Up to 10 latest hospital status events; never includes another hospital's events |
 | `GET /hospitals/` | Public | Optional `search`, `city`, `type`, pagination | Paginated approved hospital summaries |
 | `GET /hospitals/<hospital_id>/` | Public | None | Approved hospital public profile |
 | `GET /platform/hospitals/applications/` | Platform Admin | Optional `status` (`pending`, `under_review`, `needs_information`, `resubmitted`, `approved`, `rejected`, `suspended`), `search`, `ordering=created_at|-created_at`, pagination | Paginated review records, applicant email, private-document metadata, and status history; defaults to pending-first review order |
@@ -125,7 +131,7 @@ Public child collections and details are anonymous GET-only:
 | Services | `/public/hospitals/<hospital_id>/services/` | `/public/hospitals/<hospital_id>/services/<service_id>/` |
 | Diagnostics | `/public/hospitals/<hospital_id>/diagnostics/` | `/public/hospitals/<hospital_id>/diagnostics/<diagnostic_id>/` |
 
-Public child records must be active and belong to an approved hospital. Unavailable facilities, services, and tests are excluded. Public service/test responses contain only public listing fields; internal active/availability flags, timestamps, and diagnostic codes are excluded. List responses are paginated.
+Public child records must be active and belong to an approved hospital. Unavailable facilities, services, and tests are excluded. Public facility responses expose current availability and supported public details, but not the internal `is_active` flag or timestamps. Public service/test responses contain only public listing fields; internal active/availability flags, timestamps, and diagnostic codes are excluded. List responses are paginated.
 
 ## Pricing comparisons
 
@@ -152,6 +158,13 @@ Invalid categories, hospital IDs, decimal bounds, ordering, or `min_price > max_
 | `POST /doctors/affiliations/` | Doctor role; target hospital must be approved | `hospital` ID, optional `department` ID and `designation` | `201` affiliation request, initially pending |
 | `GET /doctors/affiliations/<affiliation_id>/` | Doctor role; own affiliation only | None | Affiliation details |
 | `POST /doctors/affiliations/<affiliation_id>/cancel/` | Doctor role; own pending request only | Empty JSON object | Updated revoked affiliation |
+| `GET /doctors/invitations/` | Doctor role; invitations for the authenticated doctor only | None | Paginated received invitations |
+| `POST /doctors/invitations/<invitation_id>/respond/` | Invited doctor only; pending and unexpired invitation | `action`: `accept` or `reject` | Updated invitation; acceptance creates a pending affiliation, which still requires hospital approval |
+| `GET /hospitals/<hospital_id>/doctor-directory/` | Hospital manager for this hospital | Optional `search` | Verified, active, activated doctors eligible for invitation |
+| `GET /hospitals/<hospital_id>/doctor-invitations/` | Hospital manager for this hospital | Optional invitation `status`, pagination | Sent invitations for this hospital |
+| `POST /hospitals/<hospital_id>/doctor-invitations/` | Hospital manager for this hospital; eligible verified doctor only | `doctor`, optional `department`, optional `designation` and `message` | `201` invitation and `email_notification_sent`; raw invitation token is never returned |
+| `GET /hospitals/<hospital_id>/doctor-invitations/<invitation_id>/` | Hospital manager for this hospital | None | Invitation details |
+| `POST /hospitals/<hospital_id>/doctor-invitations/<invitation_id>/cancel/` | Hospital manager for this hospital; pending invitation only | Empty JSON object | Updated cancelled invitation |
 | `GET /hospitals/<hospital_id>/doctor-requests/` | Active member or Platform Admin for approved hospital | Optional `status`, pagination | Paginated requests; includes doctor contact/registration information for review |
 | `GET /hospitals/<hospital_id>/doctor-requests/<request_id>/` | Same hospital manager scope | None | Request details |
 | `POST /hospitals/<hospital_id>/doctor-requests/<request_id>/approve/` | Same hospital manager; pending only; cannot self-review | Empty JSON object | Updated request |
@@ -178,11 +191,11 @@ Doctor registration creates an account only; it does not assert professional ver
 
 ### Milestone 7.2 public hospital discovery
 
-The public hospital directory and detail pages use the live Django APIs. `/search` sends `q`, `city`, `department`, `facility`, `type`, `sort`, and pagination parameters to the approved-hospital list endpoint. `/hospitals/:id` fetches the approved hospital and public departments, facilities, and available services. The homepage featured section fetches the first approved hospitals.
+The public hospital directory and detail pages use the live Django APIs. `/search` sends `q`, `city`, `department`, `facility`, `type`, `sort`, and pagination parameters to the approved-hospital list endpoint. `/hospitals/:id` fetches the approved hospital, public departments, facilities, services, diagnostics, and professionally verified doctors with an approved affiliation to that exact hospital. The homepage featured section fetches the first approved hospitals.
 
 The public list supports `search` and `q` name/location searches, exact `city`, exact `type`, repeated `department` filters, and repeated `facility` filters. Filters and public child collections exclude inactive and unavailable records. Public detail and child endpoints return `404` for pending, rejected, suspended, or nonexistent hospitals.
 
-Patient login, patient registration, public hospital application submission and status tracking, session restoration, and logout are connected to the endpoints above. Hospital/admin and public discovery modules listed below otherwise continue to use demo modules or localStorage-backed data; they are not API-integrated in this milestone.
+Patient login, patient registration, public hospital application submission and status tracking, session restoration, and logout are connected to the endpoints above. The hospital administration pages listed below use the scoped live APIs; legacy demo-storage modules are retained where they are no longer on the active route.
 
 | Existing frontend page/workflow | API mapping and request/response | Authentication |
 |---|---|---|
@@ -197,12 +210,12 @@ Patient login, patient registration, public hospital application submission and 
 | `/doctors/:id` | `GET /public/doctors/<id>/`; displays public profile data and all approved hospital affiliations | Public |
 | `/compare` | `GET /public/compare/services/` or `/public/compare/diagnostics/`; search and filter by name, category, city, approved hospital, and price; sort and paginate published prices | Public |
 | `/departments` | Aggregate departments from approved hospitals using public hospital and department lists; API has no global department endpoint | Public |
-| Hospital Admin dashboard | Aggregate `/auth/me/` memberships, profile, doctors, departments, facilities, services, diagnostics, and doctor requests. There is no dashboard summary/activity endpoint or persisted general hospital activity feed yet | Hospital Admin membership |
-| Hospital Admin profile | Resolve selected `hospital_id` from `/auth/me/` `hospital_memberships`, then GET/PATCH `/hospitals/<id>/profile/` | Active member; pending profile may also be edited |
+| Hospital Admin dashboard | Aggregate selected hospital profile, doctor/resource counts, pending affiliation requests and invitations; recent approval activity comes from `/hospitals/<id>/activity/`. The public portal link targets `/hospitals/<id>` | Active member of the selected approved hospital |
+| Hospital Admin profile | Resolve selected `hospital_id` from `/auth/me/` `hospital_memberships`, then GET/PATCH `/hospitals/<id>/profile/`. Registration identifiers and platform-controlled approval fields are read-only/protected | Active member of the selected approved hospital |
 | Hospital Admin doctors | GET `/hospitals/<id>/doctors/`; this is a verified/approved affiliation directory. Admin-side create/edit/delete of doctor profiles is not provided; doctors register and request affiliation themselves | Hospital Admin membership or Platform Admin |
 | Hospital Admin departments/facilities/services/diagnostics | Use the corresponding collection/item endpoints above; map local demo IDs to API IDs and enforce same-hospital department references | Hospital Admin membership; approved hospital for directory writes |
 | `/hospital/doctor-requests` | GET review queue/detail; POST approve/reject routes; reconcile status and rejection reason from the server | Hospital Admin membership |
-| `/hospital/fees` | Placeholder only. Doctor-level optional fee is doctor-managed; hospital-specific service prices use `HospitalService`. There is no separate fee API | No UI route implemented |
+| `/hospital/fees` | Consultation-category `HospitalService` records, through the same hospital-scoped service API | Hospital Admin membership; approved hospital |
 | Platform Admin hospital directory/approvals | GET `/platform/hospitals/applications/?status=...`; detail and approve/reject/suspend/reinstate endpoints. The route is named `applications` but lists all statuses | Platform Admin |
 | Platform Admin dashboard | Hospital counts, latest registrations, recent status history, and pending queue are loaded from the hospital application list API; no summary endpoint exists | Platform Admin |
 | Platform Admin doctor verification | `/platform/professional-verifications` uses the private review queue and authenticated document download endpoints | Platform Admin |
@@ -239,5 +252,6 @@ python manage.py test apps --settings=config.settings_test --parallel 1
 
 - Password reset, email delivery configuration, frontend reset routes, and refresh-cookie session restoration are implemented in Milestone 7.1. Email verification, uploads, dashboard aggregates, and global departments remain outside the current milestone.
 - No hospital admin endpoint to create doctor profiles; the doctor self-registration/affiliation workflow is the supported path.
+- Hospital invitations are accepted only from the authenticated doctor's in-app inbox. Notification emails direct the doctor to log in and review the invitation; they do not contain a public acceptance link or raw invitation token.
 - No appointments, payments, patient medical records, reviews, or live bed telemetry.
 - No application-level rate limits are currently configured. Apply appropriate deployment-level throttling and monitoring before public production exposure.

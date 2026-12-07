@@ -1,9 +1,8 @@
 from datetime import date
 
-from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
+from apps.accounts.activation import activation_is_eligible
 from apps.accounts.models import User
 from common.private_documents import (
     VERIFICATION_DOCUMENT_CONTENT_TYPES,
@@ -30,7 +29,6 @@ def normalize_text(value):
 class HospitalRegistrationSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(max_length=200, required=False, write_only=True)
     email = serializers.EmailField(max_length=254, required=False, write_only=True)
-    password = serializers.CharField(required=False, write_only=True, trim_whitespace=False)
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True, write_only=True)
     authorized_representative = serializers.BooleanField(write_only=True)
     registration_document = serializers.FileField(write_only=True)
@@ -62,7 +60,6 @@ class HospitalRegistrationSerializer(serializers.ModelSerializer):
             "contact_phone",
             "full_name",
             "email",
-            "password",
             "phone",
             "authorized_representative",
             "registration_document",
@@ -174,13 +171,6 @@ class HospitalRegistrationSerializer(serializers.ModelSerializer):
             raise ConflictError("An account with this email already exists.")
         return value
 
-    def validate_password(self, value):
-        try:
-            validate_password(value)
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(list(exc.messages)) from exc
-        return value
-
     def validate_phone(self, value):
         value = value.strip()
         if value and not is_valid_phone_number(value):
@@ -201,7 +191,7 @@ class HospitalRegistrationSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         request = self.context["request"]
         if request.user.is_authenticated:
-            supplied = {"full_name", "email", "password", "phone"}.intersection(attrs)
+            supplied = {"full_name", "email", "phone"}.intersection(attrs)
             if supplied:
                 raise serializers.ValidationError(
                     {field: ["Do not submit account credentials while signed in."] for field in sorted(supplied)}
@@ -209,7 +199,7 @@ class HospitalRegistrationSerializer(serializers.ModelSerializer):
         else:
             missing = {
                 field: "This field is required to create the applicant account."
-                for field in ("full_name", "email", "password")
+                for field in ("full_name", "email")
                 if not attrs.get(field)
             }
             if missing:
@@ -335,6 +325,8 @@ class HospitalProfileSerializer(serializers.ModelSerializer):
 
     protected_fields = {
         "status",
+        "registration_number",
+        "registration_type",
         "reviewed_at",
         "reviewed_by",
         "rejection_reason",
@@ -466,6 +458,7 @@ class ApplicantHospitalApplicationSerializer(serializers.ModelSerializer):
 
 class PlatformHospitalSerializer(serializers.ModelSerializer):
     applicant_email = serializers.SerializerMethodField()
+    activation_admin_id = serializers.SerializerMethodField()
     status_events = serializers.SerializerMethodField()
     documents = serializers.SerializerMethodField()
 
@@ -501,24 +494,41 @@ class PlatformHospitalSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "applicant_email",
+            "activation_admin_id",
             "status_events",
             "documents",
         )
         read_only_fields = fields
 
     def get_applicant_email(self, obj):
+        memberships = self._active_memberships(obj)
+        return memberships[0].user.email if len(memberships) == 1 else None
+
+    def get_activation_admin_id(self, obj):
+        memberships = self._active_memberships(obj)
+        eligible = [
+            membership.user
+            for membership in memberships
+            if activation_is_eligible(
+                membership.user,
+                "hospital",
+                obj,
+                membership.pk,
+            )
+        ]
+        return eligible[0].pk if len(eligible) == 1 else None
+
+    @staticmethod
+    def _active_memberships(obj):
         memberships = getattr(obj, "active_admin_memberships", None)
         if memberships is not None:
-            return memberships[0].user.email if memberships else None
-        membership = (
+            return memberships
+        return list(
             HospitalAdminMembership.objects.filter(
                 hospital=obj,
                 status=HospitalAdminMembership.Status.ACTIVE,
-            )
-            .select_related("user")
-            .first()
+            ).select_related("user")
         )
-        return membership.user.email if membership else None
 
     def get_status_events(self, obj):
         return [

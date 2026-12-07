@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     HospitalProfileView,
+    HospitalActivityView,
     HospitalApplicationResponseView,
     HospitalRegistrationView,
     MyHospitalApplicationsView,
@@ -17,9 +18,13 @@ from .directory_views import (
     FacilityListCreateView,
     HospitalServiceDetailView,
     HospitalServiceListCreateView,
+    PublicDepartmentDiscoveryView,
+    PublicHospitalFilterOptionsView,
 )
 
 urlpatterns = [
+    path("public/departments/", PublicDepartmentDiscoveryView.as_view(), name="public-department-discovery"),
+    path("public/filter-options/", PublicHospitalFilterOptionsView.as_view(), name="public-hospital-filter-options"),
     path("", PublicHospitalListView.as_view(), name="public-hospital-list"),
     path("registration/", HospitalRegistrationView.as_view(), name="hospital-registration"),
     path("my-application/", MyHospitalApplicationsView.as_view(), name="my-hospital-applications"),
@@ -57,5 +62,6 @@ urlpatterns = [
         name="hospital-diagnostic-detail",
     ),
     path("<int:hospital_id>/profile/", HospitalProfileView.as_view(), name="hospital-profile"),
+    path("<int:hospital_id>/activity/", HospitalActivityView.as_view(), name="hospital-activity"),
     path("<int:hospital_id>/", PublicHospitalDetailView.as_view(), name="public-hospital-detail"),
 ]

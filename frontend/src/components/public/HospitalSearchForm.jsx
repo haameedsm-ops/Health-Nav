@@ -3,9 +3,8 @@ import { MapPin, Search } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
-import { hospitalDepartments } from '../../data/mockHospitals';
 
-export default function HospitalSearchForm({ departments = hospitalDepartments }) {
+export default function HospitalSearchForm({ departments = [] }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [name, setName] = useState(searchParams.get('q') || '');
   const [city, setCity] = useState(searchParams.get('city') || '');
@@ -49,8 +48,13 @@ export default function HospitalSearchForm({ departments = hospitalDepartments }
         onChange={(event) => setDepartment(event.target.value)}
       >
         <option value="">All departments</option>
+        {department && !departments.includes(department) && (
+          <option value={department}>
+            {department.replaceAll('-', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())}
+          </option>
+        )}
         {departments.map((item) => (
-          <option key={item} value={item.toLowerCase().replaceAll(' ', '-')}>
+          <option key={item} value={item}>
             {item}
           </option>
         ))}

@@ -45,6 +45,42 @@
   gap: var(--space-4);
 }
 
+.auth-doctor-registration__section {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-default);
+}
+
+.auth-doctor-registration__section-title {
+  color: var(--color-navy);
+  font-size: var(--text-lg);
+  font-weight: var(--font-semibold);
+}
+
+.auth-doctor-registration__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.auth-doctor-registration__documents {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.auth-doctor-registration__documents > p {
+  color: var(--color-navy);
+  font-weight: var(--font-semibold);
+}
+
+.auth-doctor-registration__documents > span {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
 .auth-form__submit {
   width: 100%;
 }
@@ -308,6 +344,10 @@
 }
 
 @media (max-width: 760px) {
+  .auth-doctor-registration__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .auth-registration-options {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

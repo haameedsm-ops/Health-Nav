@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import AuthFormMessage from '../../components/auth/AuthFormMessage';
 import EmptyState from '../../components/ui/EmptyState';
 import Input from '../../components/ui/Input';
+import { HealthNavInlineLoader, HealthNavSkeleton } from '../../components/common/HealthNavLoading';
 import { getApiErrorMessage } from '../../services/apiErrors';
 import { listHospitals } from '../../services/hospitalService';
 import { listPriceComparisons } from '../../services/comparisonService';
@@ -280,7 +281,7 @@ export default function PriceComparisonPage() {
       <div className="price-comparison-count" aria-live="polite">
         <ArrowDownUp size={17} aria-hidden="true" />
         {isLoading ? (
-          <span role="status">Loading {selectedType}…</span>
+          <HealthNavInlineLoader label={`Loading ${selectedType}…`} />
         ) : (
           <><strong>{count}</strong> priced {selectedType} found</>
         )}
@@ -297,7 +298,9 @@ export default function PriceComparisonPage() {
             Try again
           </button>
         </div>
-      ) : isLoading ? null : items.length ? (
+      ) : isLoading ? (
+        <HealthNavSkeleton rows={3} />
+      ) : items.length ? (
         <section className="price-comparison-results" aria-label={`${selectedType} price results`}>
           {items.map((item) => <PriceResult key={`${item.hospital_id}-${item.id}`} item={item} type={selectedType} />)}
         </section>

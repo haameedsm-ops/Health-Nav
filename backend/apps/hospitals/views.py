@@ -5,13 +5,21 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, permissions, serializers, status
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import Throttled
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.models import User
+from apps.accounts.activation import (
+    activation_is_eligible,
+    activation_resend_wait_seconds,
+    issue_account_activation,
+    send_account_activation_email,
+)
+from apps.accounts.models import AccountActivationToken, User
 from common.permissions import CanManageHospitalProfile, IsPlatformAdmin
 from common.private_documents import VERIFICATION_DOCUMENT_CONTENT_TYPES
 from .exceptions import ConflictError
+from .public_options import normalize_public_option_name
 from .models import (
     Hospital,
     HospitalAdminMembership,
@@ -20,6 +28,7 @@ from .models import (
     HospitalStatusEvent,
 )
 from .serializers import (
+    HospitalApplicationEventSerializer,
     ApplicantHospitalApplicationSerializer,
     HospitalApplicationResponseSerializer,
     HospitalDecisionSerializer,
@@ -42,7 +51,7 @@ class HospitalRegistrationView(APIView):
         values = dict(serializer.validated_data)
         credentials = {
             field: values.pop(field, None)
-            for field in ("full_name", "email", "password", "phone")
+            for field in ("full_name", "email", "phone")
         }
         values.pop("authorized_representative")
         registration_document = values.pop("registration_document")
@@ -60,9 +69,11 @@ class HospitalRegistrationView(APIView):
                 if not applicant.is_authenticated:
                     applicant = User.objects.create_user(
                         email=credentials["email"],
-                        password=credentials["password"],
+                        password=None,
                         full_name=credentials["full_name"],
                         phone=credentials.get("phone") or "",
+                        is_active=False,
+                        activation_required=True,
                     )
                 hospital = Hospital.objects.create(
                     **hospital_values,
@@ -207,6 +218,16 @@ class HospitalProfileView(APIView):
         return Response(HospitalProfileSerializer(hospital).data)
 
 
+class HospitalActivityView(APIView):
+    permission_classes = [CanManageHospitalProfile]
+
+    def get(self, request, hospital_id):
+        hospital = get_object_or_404(Hospital, pk=hospital_id)
+        self.check_object_permissions(request, hospital)
+        events = hospital.status_events.order_by("-created_at", "-pk")[:10]
+        return Response(HospitalApplicationEventSerializer(events, many=True).data)
+
+
 class PublicHospitalListView(generics.ListAPIView):
     permission_classes = [permissions.AllowAny]
     serializer_class = PublicHospitalSerializer
@@ -233,18 +254,62 @@ class PublicHospitalListView(generics.ListAPIView):
         if city:
             queryset = queryset.filter(city__iexact=city)
         hospital_type = self.request.query_params.get("type", "").strip()
-        if hospital_type:
-            queryset = queryset.filter(hospital_type__iexact=hospital_type)
+        hospital_types = self.request.query_params.getlist("type")
+        hospital_types = [
+            normalize_public_option_name(value)
+            for value in hospital_types
+            if normalize_public_option_name(value)
+        ]
+        if hospital_type and not hospital_types:
+            hospital_types = [normalize_public_option_name(hospital_type)]
+        if hospital_types:
+            stored_types = list(
+                Hospital.objects.filter(status=Hospital.Status.APPROVED)
+                .values_list("hospital_type", flat=True)
+                .distinct()
+            )
+            matching_types = set()
+            type_query = Q()
+            for value in hospital_types:
+                normalized = normalize_public_option_name(value)
+                exact_matches = [
+                    stored
+                    for stored in stored_types
+                    if normalize_public_option_name(stored).casefold() == normalized.casefold()
+                ]
+                if not exact_matches and "-" in normalized:
+                    legacy_value = normalize_public_option_name(normalized.replace("-", " "))
+                    exact_matches = [
+                        stored
+                        for stored in stored_types
+                        if normalize_public_option_name(stored).casefold() == legacy_value.casefold()
+                    ]
+                matching_types.update(exact_matches)
+            if matching_types:
+                for value in matching_types:
+                    type_query |= Q(hospital_type=value)
+                queryset = queryset.filter(type_query)
+            else:
+                queryset = queryset.none()
         departments = self.request.query_params.getlist("department")
         if departments:
             department_query = Q()
             for department in departments:
-                name = department.strip().replace("-", " ")
-                if name:
-                    department_query |= Q(
-                        departments__name__icontains=name,
-                        departments__is_active=True,
-                    )
+                value = department.strip()
+                if value:
+                    if value.isdigit():
+                        department_query |= Q(
+                            departments__id=int(value),
+                            departments__is_active=True,
+                        )
+                    else:
+                        department_query |= Q(
+                            departments__name__iexact=value,
+                            departments__is_active=True,
+                        ) | Q(
+                            departments__name__iexact=value.replace("-", " "),
+                            departments__is_active=True,
+                        )
             queryset = queryset.filter(department_query)
         facilities = self.request.query_params.getlist("facility")
         for facility in facilities:
@@ -255,7 +320,14 @@ class PublicHospitalListView(generics.ListAPIView):
                     facilities__is_active=True,
                     facilities__availability="available",
                 )
-        return queryset.distinct().order_by("name", "id")
+        ordering = self.request.query_params.get("ordering", "name").strip()
+        orderings = {
+            "name": ("name", "id"),
+            "-name": ("-name", "-id"),
+        }
+        if ordering not in orderings:
+            raise serializers.ValidationError({"ordering": "Choose name or -name."})
+        return queryset.distinct().order_by(*orderings[ordering])
 
 
 class PublicHospitalDetailView(generics.RetrieveAPIView):
@@ -368,6 +440,7 @@ class HospitalStatusTransitionView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         reason = serializer.validated_data.get("reason", "")
+        delivery_result = {"sent": None}
 
         try:
             with transaction.atomic():
@@ -415,17 +488,52 @@ class HospitalStatusTransitionView(APIView):
                     reason=reason,
                     actor=request.user,
                 )
+                if self.target_status == Hospital.Status.APPROVED:
+                    activation_memberships = list(HospitalAdminMembership.objects.select_for_update().filter(
+                        hospital=hospital,
+                        status=HospitalAdminMembership.Status.ACTIVE,
+                        user__activation_required=True,
+                        user__is_active=False,
+                    ).select_related("user"))
+                    if len(activation_memberships) > 1:
+                        raise ConflictError(
+                            "The hospital has multiple unactivated administrator accounts; resolve the intended applicant before approval."
+                        )
+                    if activation_memberships:
+                        membership = activation_memberships[0]
+                        if not activation_is_eligible(
+                            membership.user,
+                            AccountActivationToken.Purpose.HOSPITAL,
+                            hospital,
+                            membership.pk,
+                        ):
+                            raise ConflictError(
+                                "The hospital administrator account is not eligible for activation."
+                            )
+                        raw_token = issue_account_activation(
+                            membership.user,
+                            AccountActivationToken.Purpose.HOSPITAL,
+                            hospital=hospital,
+                        )
+                        transaction.on_commit(lambda: delivery_result.update(
+                            sent=send_account_activation_email(
+                                membership.user,
+                                AccountActivationToken.Purpose.HOSPITAL,
+                                raw_token,
+                            )
+                        ))
         except Hospital.DoesNotExist as exc:
             from django.http import Http404
 
             raise Http404 from exc
 
-        return Response(
-            {
-                "success": True,
-                "hospital": PlatformHospitalSerializer(hospital).data,
-            }
-        )
+        response_data = {
+            "success": True,
+            "hospital": PlatformHospitalSerializer(hospital).data,
+        }
+        if delivery_result["sent"] is False:
+            response_data["activation_email_sent"] = False
+        return Response(response_data)
 
 
 class ApproveHospitalView(HospitalStatusTransitionView):
@@ -435,6 +543,77 @@ class ApproveHospitalView(HospitalStatusTransitionView):
         Hospital.Status.UNDER_REVIEW,
         Hospital.Status.RESUBMITTED,
     )
+
+
+class ResendHospitalActivationView(APIView):
+    permission_classes = [IsPlatformAdmin]
+
+    def post(self, request, hospital_id, admin_id):
+        delivery_result = {"sent": None}
+        try:
+            with transaction.atomic():
+                hospital = Hospital.objects.select_for_update().get(pk=hospital_id)
+                if hospital.status != Hospital.Status.APPROVED:
+                    raise ConflictError("Only approved hospitals can receive an activation email.")
+                memberships = list(HospitalAdminMembership.objects.select_for_update().filter(
+                    hospital=hospital,
+                    user_id=admin_id,
+                    status=HospitalAdminMembership.Status.ACTIVE,
+                    user__activation_required=True,
+                    user__is_active=False,
+                ).select_related("user"))
+                if len(memberships) != 1:
+                    raise ConflictError(
+                        "A single eligible hospital administrator account could not be identified."
+                    )
+                membership = memberships[0]
+                user = User.objects.select_for_update().get(pk=membership.user_id)
+                if not activation_is_eligible(
+                    user,
+                    AccountActivationToken.Purpose.HOSPITAL,
+                    hospital,
+                    membership.pk,
+                ):
+                    raise ConflictError("This hospital administrator account is not eligible for activation.")
+                wait = activation_resend_wait_seconds(
+                    user,
+                    AccountActivationToken.Purpose.HOSPITAL,
+                )
+                if wait:
+                    raise Throttled(
+                        wait=wait,
+                        detail="An activation email was sent recently. Please wait before requesting another.",
+                    )
+                raw_token = issue_account_activation(
+                    user,
+                    AccountActivationToken.Purpose.HOSPITAL,
+                    hospital=hospital,
+                )
+                transaction.on_commit(lambda: delivery_result.update(
+                    sent=send_account_activation_email(
+                        user,
+                        AccountActivationToken.Purpose.HOSPITAL,
+                        raw_token,
+                    )
+                ))
+        except Hospital.DoesNotExist as exc:
+            from django.http import Http404
+
+            raise Http404 from exc
+        except User.DoesNotExist as exc:
+            from django.http import Http404
+
+            raise Http404 from exc
+
+        if delivery_result["sent"] is False:
+            return Response(
+                {"success": False, "message": "Activation email delivery failed. Please retry after the cooldown."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response({
+            "success": True,
+            "message": "Activation email sent to the hospital administrator account email address.",
+        })
 
 
 class RejectHospitalView(HospitalStatusTransitionView):
